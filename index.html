@@ -1,0 +1,2331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bengaluru Trainer Map</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    :root {
+      --background: #eef1f5;
+      --content: #f8fafc;
+      --card: #ffffff;
+      --card-border: #e2e8f0;
+      --border: #cbd5e1;
+      --sidebar: #f8fafc;
+      --foreground: #0f172a;
+      --muted-foreground: #475569;
+      --placeholder: #94a3b8;
+      --primary: #2563eb;
+      --primary-foreground: #ffffff;
+      --secondary: #e2e8f0;
+      --secondary-foreground: #0f172a;
+      --accent: #7c3aed;
+      --link: #0284c7;
+      --success: #059669;
+      --warning: #d97706;
+      --error: #dc2626;
+      --chart-2: #7e22ce;
+    }
+    html.dark {
+      --background: #0f172a;
+      --content: #111827;
+      --card: #1e293b;
+      --card-border: #334155;
+      --border: #475569;
+      --sidebar: #111827;
+      --foreground: #f8fafc;
+      --muted-foreground: #94a3b8;
+      --placeholder: #64748b;
+      --primary: #3b82f6;
+      --primary-foreground: #ffffff;
+      --secondary: #334155;
+      --secondary-foreground: #f8fafc;
+      --accent: #a855f7;
+      --link: #38bdf8;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --error: #ef4444;
+      --chart-2: #a855f7;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-size: 14px;
+      background: var(--background);
+      color: var(--foreground);
+      user-select: none;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    #app {
+      position: relative;
+      width: 100%;
+      height: 100vh;
+      height: 100dvh;
+      min-height: 500px;
+      overflow: hidden;
+      background: var(--background);
+    }
+
+    /* Map cartography colors derived purely from injected semantic tokens, with plain fallbacks */
+    .map-canvas {
+      background: var(--background);
+      background: color-mix(in srgb, var(--background) 88%, var(--muted-foreground) 12%);
+    }
+    .map-urban-zone {
+      fill: var(--card);
+      fill: color-mix(in srgb, var(--card) 55%, var(--background) 45%);
+      stroke: var(--border);
+      stroke: color-mix(in srgb, var(--border) 60%, transparent 40%);
+      stroke-width: 1.5;
+    }
+    .map-park {
+      fill: var(--success);
+      fill: color-mix(in srgb, var(--success) 24%, var(--background) 76%);
+      stroke: var(--success);
+      stroke: color-mix(in srgb, var(--success) 42%, transparent 58%);
+      stroke-width: 1;
+    }
+    .map-water {
+      fill: var(--link);
+      fill: color-mix(in srgb, var(--link) 30%, var(--background) 70%);
+      stroke: var(--link);
+      stroke: color-mix(in srgb, var(--link) 50%, transparent 50%);
+      stroke-width: 1;
+    }
+    @supports not (color: color-mix(in srgb, black, white)) {
+      .map-park { fill-opacity: 0.22; stroke-opacity: 0.42; }
+      .map-water { fill-opacity: 0.28; stroke-opacity: 0.5; }
+    }
+    .map-road-minor {
+      fill: none;
+      stroke: var(--border);
+      stroke: color-mix(in srgb, var(--border) 65%, var(--background) 35%);
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .map-road-casing {
+      fill: none;
+      stroke: var(--border);
+      stroke: color-mix(in srgb, var(--border) 90%, var(--foreground) 10%);
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .map-road-arterial {
+      fill: none;
+      stroke: var(--card);
+      stroke: color-mix(in srgb, var(--card) 92%, var(--foreground) 8%);
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .map-road-highway-casing {
+      fill: none;
+      stroke: var(--warning);
+      stroke: color-mix(in srgb, var(--warning) 48%, var(--border) 52%);
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .map-road-highway {
+      fill: none;
+      stroke: var(--card);
+      stroke: color-mix(in srgb, var(--warning) 28%, var(--card) 72%);
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .map-metro-purple {
+      fill: none;
+      stroke: var(--chart-2, var(--accent));
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      opacity: 0.78;
+    }
+    .map-metro-green {
+      fill: none;
+      stroke: var(--success);
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      opacity: 0.78;
+    }
+    .map-metro-yellow {
+      fill: none;
+      stroke: var(--warning);
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      opacity: 0.78;
+    }
+
+    /* Crisp label halo for legibility over roads in both light and dark modes */
+    .locality-label {
+      color: var(--foreground);
+      color: color-mix(in srgb, var(--foreground) 78%, var(--muted-foreground) 22%);
+      text-shadow:
+        0 0 3px var(--background),
+        0 0 5px var(--background),
+        0 1px 2px var(--background);
+      pointer-events: none;
+      letter-spacing: 0.03em;
+    }
+    .feature-label {
+      color: var(--link);
+      color: color-mix(in srgb, var(--link) 82%, var(--foreground) 18%);
+      text-shadow:
+        0 0 3px var(--background),
+        0 0 5px var(--background);
+      pointer-events: none;
+      font-style: italic;
+    }
+    .park-label {
+      color: var(--success);
+      color: color-mix(in srgb, var(--success) 78%, var(--foreground) 22%);
+      text-shadow:
+        0 0 3px var(--background),
+        0 0 5px var(--background);
+      pointer-events: none;
+      font-style: italic;
+    }
+
+    /* Trainer pin styling */
+    .trainer-pin {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease, filter 0.2s ease;
+      cursor: pointer;
+      z-index: 20;
+    }
+    .trainer-pin:hover,
+    .trainer-pin:focus-visible {
+      transform: translate(-50%, -108%) scale(1.08);
+      z-index: 40;
+      outline: none;
+    }
+    .trainer-pin.is-selected {
+      transform: translate(-50%, -110%) scale(1.12);
+      z-index: 50;
+    }
+    .trainer-pin.is-dimmed {
+      opacity: 0.28;
+      filter: grayscale(0.65);
+      z-index: 10;
+    }
+    .trainer-pin.is-dimmed:hover {
+      opacity: 0.85;
+      filter: grayscale(0);
+    }
+
+    .pin-bubble {
+      box-shadow: 0 4px 12px color-mix(in srgb, var(--foreground) 22%, transparent 78%);
+    }
+    .trainer-pin.is-selected .pin-bubble {
+      box-shadow:
+        0 0 0 4px color-mix(in srgb, var(--primary) 28%, transparent 72%),
+        0 8px 20px color-mix(in srgb, var(--foreground) 28%, transparent 72%);
+    }
+
+    .popover-enter {
+      animation: popIn 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @keyframes popIn {
+      from {
+        opacity: 0;
+        transform: translateY(6px) scale(0.97);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    .sheet-enter {
+      animation: sheetUp 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @keyframes sheetUp {
+      from {
+        opacity: 0;
+        transform: translateY(28px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .selectable {
+      user-select: text;
+    }
+
+    /* Subtle scrollbar for customer lists */
+    .thin-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .thin-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .thin-scroll::-webkit-scrollbar-thumb {
+      background: color-mix(in srgb, var(--muted-foreground) 32%, transparent 68%);
+      border-radius: 9999px;
+    }
+    .thin-scroll::-webkit-scrollbar-thumb:hover {
+      background: color-mix(in srgb, var(--muted-foreground) 55%, transparent 45%);
+    }
+
+    .map-grabbing {
+      cursor: grabbing !important;
+    }
+    .map-viewport {
+      cursor: grab;
+      touch-action: none;
+    }
+
+    .floating-panel {
+      background: var(--card);
+      background: color-mix(in srgb, var(--card) 94%, transparent 6%);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid var(--border);
+      box-shadow: 0 8px 28px color-mix(in srgb, var(--foreground) 12%, transparent 88%);
+    }
+
+    .day-pill {
+      width: 18px;
+      height: 18px;
+      font-size: 12px;
+      line-height: 1;
+    }
+    /* Slight wider chip to comfortably hold 12px text without clipping */
+    .day-chip {
+      min-width: 22px;
+      height: 20px;
+      padding: 0 4px;
+      font-size: 12px;
+      line-height: 1;
+    }
+
+    /* Reliable semantic tint helpers (avoid Tailwind v3 var() opacity modifier pitfalls) */
+    .tint-primary {
+      background: color-mix(in srgb, var(--primary) 15%, transparent);
+      color: var(--primary);
+    }
+    .tint-primary:hover {
+      background: color-mix(in srgb, var(--primary) 22%, transparent);
+    }
+    .tint-primary-static {
+      background: color-mix(in srgb, var(--primary) 14%, transparent);
+      color: var(--primary);
+    }
+    .tint-success {
+      background: color-mix(in srgb, var(--success) 15%, transparent);
+      color: var(--success);
+    }
+    .tint-warning {
+      background: color-mix(in srgb, var(--warning) 20%, transparent);
+      color: color-mix(in srgb, var(--warning) 85%, var(--foreground) 15%);
+    }
+    .tint-error {
+      background: color-mix(in srgb, var(--error) 15%, transparent);
+      color: var(--error);
+    }
+    .bg-surface-subtle {
+      background: color-mix(in srgb, var(--background) 60%, var(--card) 40%);
+    }
+    .border-subtle {
+      border-color: color-mix(in srgb, var(--foreground) 68%, transparent);
+    }
+    .search-focus:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 26%, transparent);
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased">
+  <div id="app" class="relative w-full overflow-hidden">
+    <!-- Interactive Map Viewport -->
+    <div id="mapViewport" class="map-viewport map-canvas absolute inset-0 w-full h-full overflow-hidden" aria-label="Interactive Bengaluru trainer locations map">
+      <div id="mapWorld" class="absolute top-0 left-0 origin-top-left will-change-transform">
+        <svg id="mapSvg" class="block" xmlns="http://www.w3.org/2000/svg"></svg>
+      </div>
+      <!-- Crisp screen-space overlay for labels and pins (always >= 12px!) -->
+      <div id="labelsLayer" class="absolute inset-0 pointer-events-none overflow-hidden"></div>
+      <div id="pinsLayer" class="absolute inset-0 pointer-events-none overflow-hidden"></div>
+    </div>
+
+    <!-- Top-Left Floating Search Bar & Controls -->
+    <header class="absolute top-3 left-3 right-3 sm:right-auto sm:w-[400px] z-[60] flex flex-col gap-2 pointer-events-none">
+      <div class="floating-panel rounded-2xl p-2 pointer-events-auto">
+        <div class="flex items-center gap-2">
+          <!-- Brand / Map indicator -->
+          <div class="hidden sm:flex items-center justify-center w-9 h-9 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] shrink-0" title="Bengaluru Trainer Map">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
+              <circle cx="12" cy="10" r="3"/>
+            </svg>
+          </div>
+
+          <!-- Search Input -->
+          <div class="relative flex-1 min-w-0 flex items-center">
+            <svg class="absolute left-2.5 text-[var(--muted-foreground)] pointer-events-none" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="8"/>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+            </svg>
+            <input
+              id="searchInput"
+              type="text"
+              autocomplete="off"
+              placeholder="Search trainers, area, or customer..."
+              class="search-focus w-full h-9 pl-9 pr-8 rounded-xl bg-[var(--background)] border border-[var(--card-border)] text-sm text-[var(--foreground)] placeholder:text-[var(--placeholder)] selectable"
+              aria-label="Search trainers by name, Bangalore locality, specialty, or customer"
+            />
+            <button
+              id="clearSearchBtn"
+              type="button"
+              class="hidden absolute right-1.5 w-6 h-6 rounded-lg flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)]"
+              title="Clear search (Esc)"
+              aria-label="Clear search"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+              </svg>
+            </button>
+          </div>
+
+          <!-- Directory List Toggle -->
+          <button
+            id="toggleDirectoryBtn"
+            type="button"
+            class="h-9 px-2.5 rounded-xl border border-[var(--card-border)] bg-[var(--background)] text-[var(--foreground)] hover:bg-[var(--secondary)] flex items-center gap-1.5 text-xs font-medium shrink-0 transition-colors"
+            title="Toggle trainers list"
+            aria-expanded="false"
+            aria-controls="directoryDrawer"
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/>
+              <line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>
+            </svg>
+            <span class="hidden sm:inline">List</span>
+          </button>
+
+          <!-- Mobile Filter Toggle -->
+          <button
+            id="toggleFiltersBtn"
+            type="button"
+            class="sm:hidden h-9 w-9 rounded-xl border border-[var(--card-border)] bg-[var(--background)] text-[var(--foreground)] hover:bg-[var(--secondary)] flex items-center justify-center shrink-0"
+            title="Filters"
+            aria-label="Toggle filters"
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>
+            </svg>
+          </button>
+        </div>
+
+        <!-- Compact Filter Chips Row (always visible on sm+, toggled on mobile) -->
+        <div id="filterRow" class="hidden sm:flex items-center gap-1.5 mt-2 pt-2 border-t border-[var(--card-border)] overflow-x-auto thin-scroll pb-0.5">
+          <button data-filter="all" class="filter-chip px-2.5 py-1 rounded-lg text-xs font-medium whitespace-nowrap transition-colors bg-[var(--primary)] text-[var(--primary-foreground)]">
+            All (<span id="countAll">12</span>)
+          </button>
+          <button data-filter="expiring" class="filter-chip px-2.5 py-1 rounded-lg text-xs font-medium whitespace-nowrap transition-colors bg-[var(--background)] text-[var(--foreground)] border border-[var(--card-border)] hover:bg-[var(--secondary)] flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-[var(--warning)]"></span>
+            Renewals ≤10d (<span id="countExpiring">0</span>)
+          </button>
+          <button data-filter="today" class="filter-chip px-2.5 py-1 rounded-lg text-xs font-medium whitespace-nowrap transition-colors bg-[var(--background)] text-[var(--foreground)] border border-[var(--card-border)] hover:bg-[var(--secondary)]">
+            Active Today (<span id="countToday">0</span>)
+          </button>
+          <button id="openAddModalBtn" type="button" class="ml-auto px-2.5 py-1 rounded-lg text-xs font-medium whitespace-nowrap transition-colors bg-[var(--background)] text-[var(--primary)] border border-[var(--card-border)] hover:bg-[var(--secondary)] shrink-0">
+            + Add
+          </button>
+        </div>
+      </div>
+
+      <!-- Autocomplete Dropdown -->
+      <div id="searchDropdown" class="hidden floating-panel rounded-2xl overflow-hidden max-h-[320px] overflow-y-auto thin-scroll pointer-events-auto" role="listbox" aria-label="Matching trainers"></div>
+
+      <!-- Optional Directory Drawer -->
+      <aside id="directoryDrawer" class="hidden floating-panel rounded-2xl overflow-hidden max-h-[420px] sm:max-h-[460px] flex flex-col pointer-events-auto">
+        <div class="px-3.5 py-2.5 border-b border-[var(--card-border)] flex items-center justify-between gap-2 shrink-0">
+          <div>
+            <h2 class="text-sm font-semibold text-[var(--foreground)]">Bengaluru Trainers</h2>
+            <p id="directorySummary" class="text-xs text-[var(--muted-foreground)]"></p>
+          </div>
+          <select id="directorySort" aria-label="Sort trainers" class="h-7 px-2 rounded-lg bg-[var(--background)] border border-[var(--card-border)] text-xs text-[var(--foreground)] focus:outline-none">
+            <option value="name">Name</option>
+            <option value="customers">Most customers</option>
+            <option value="expiring">Renewals soon</option>
+          </select>
+        </div>
+        <div id="directoryList" class="overflow-y-auto thin-scroll divide-y divide-[var(--card-border)]"></div>
+      </aside>
+    </header>
+
+    <!-- Top-Right Compact Summary Pill (Desktop only to keep mobile chrome ultra clean) -->
+    <div class="hidden md:flex items-center gap-3 floating-panel rounded-2xl px-3.5 py-2 absolute top-3 right-3 z-40 text-xs">
+      <div class="flex items-center gap-1.5">
+        <span class="w-2 h-2 rounded-full bg-[var(--primary)]"></span>
+        <span class="text-[var(--muted-foreground)]">Trainers</span>
+        <span id="statTrainers" class="font-semibold tabular-nums text-[var(--foreground)]">12</span>
+      </div>
+      <div class="w-px h-3.5 bg-[var(--border)]"></div>
+      <div class="flex items-center gap-1.5">
+        <span class="w-2 h-2 rounded-full bg-[var(--success)]"></span>
+        <span class="text-[var(--muted-foreground)]">Customers</span>
+        <span id="statCustomers" class="font-semibold tabular-nums text-[var(--foreground)]">54</span>
+      </div>
+      <div class="w-px h-3.5 bg-[var(--border)]"></div>
+      <div class="flex items-center gap-1.5">
+        <span class="w-2 h-2 rounded-full bg-[var(--warning)]"></span>
+        <span class="text-[var(--muted-foreground)]">Ending ≤10d</span>
+        <span id="statEnding" class="font-semibold tabular-nums text-[var(--foreground)]">0</span>
+      </div>
+    </div>
+
+    <!-- Bottom-Right Map Controls -->
+    <div class="absolute bottom-3 right-3 z-40 flex flex-col items-end gap-2">
+      <div class="floating-panel rounded-xl p-1 flex flex-col gap-1">
+        <button id="zoomInBtn" type="button" class="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--foreground)] hover:bg-[var(--secondary)] transition-colors" title="Zoom in (+)" aria-label="Zoom in">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+          </svg>
+        </button>
+        <div class="h-px bg-[var(--card-border)] mx-1"></div>
+        <button id="zoomOutBtn" type="button" class="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--foreground)] hover:bg-[var(--secondary)] transition-colors" title="Zoom out (−)" aria-label="Zoom out">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <line x1="5" y1="12" x2="19" y2="12"/>
+          </svg>
+        </button>
+        <div class="h-px bg-[var(--card-border)] mx-1"></div>
+        <button id="resetViewBtn" type="button" class="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--foreground)] hover:bg-[var(--secondary)] transition-colors" title="Fit all Bengaluru trainers" aria-label="Reset map view">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/>
+          </svg>
+        </button>
+        <div class="h-px bg-[var(--card-border)] mx-1"></div>
+        <button id="toggleMetroBtn" type="button" class="w-8 h-8 rounded-lg flex items-center justify-center tint-primary transition-colors" title="Toggle Namma Metro lines" aria-label="Toggle Metro lines" aria-pressed="true">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="4" y="3" width="16" height="16" rx="2"/><path d="M4 11h16"/><path d="M12 3v8"/>
+            <path d="m8 19-2 3"/><path d="m18 22-2-3"/><circle cx="8" cy="15" r="1"/><circle cx="16" cy="15" r="1"/>
+          </svg>
+        </button>
+        <div class="h-px bg-[var(--card-border)] mx-1"></div>
+        <button id="themeToggleBtn" type="button" class="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--foreground)] hover:bg-[var(--secondary)] transition-colors" title="Switch light / dark theme" aria-label="Toggle theme">
+          <svg id="themeIconSun" class="hidden" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>
+          </svg>
+          <svg id="themeIconMoon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Dynamic Scale Bar -->
+      <div class="floating-panel rounded-lg px-2.5 py-1 flex items-center gap-2 text-xs text-[var(--muted-foreground)] pointer-events-none">
+        <div class="flex flex-col items-center">
+          <div id="scaleBar" class="h-1.5 border-x border-b border-subtle" style="width: 64px;"></div>
+        </div>
+        <span id="scaleLabel" class="font-mono tabular-nums text-[var(--foreground)]">2 km</span>
+      </div>
+    </div>
+
+    <!-- Bottom-Left Subtle Legend / Sample Data Notice -->
+    <div class="hidden sm:flex items-center gap-3 floating-panel rounded-xl px-3 py-1.5 absolute bottom-3 left-3 z-40 text-xs text-[var(--muted-foreground)] pointer-events-none">
+      <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[var(--primary)]"></span>Trainer pin</span>
+      <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[var(--warning)]"></span>Package ending ≤10d</span>
+      <span class="flex items-center gap-1.5" id="metroLegend"><span class="w-3.5 h-0.5 bg-[var(--success)]"></span>Metro</span>
+      <span class="border-l border-[var(--card-border)] pl-3">Sample Bengaluru data</span>
+    </div>
+
+    <!-- Trainer Details Dialogue Box (Anchored popover on desktop, bottom sheet on mobile) -->
+    <div id="trainerDialogBackdrop" class="hidden sm:hidden absolute inset-0 bg-black/30 z-[65]"></div>
+    <section
+      id="trainerDialog"
+      role="dialog"
+      aria-modal="false"
+      aria-labelledby="dialogTrainerName"
+      class="hidden absolute z-[70] sm:z-[55] floating-panel rounded-t-2xl sm:rounded-2xl bottom-0 left-0 right-0 sm:bottom-auto sm:left-auto sm:right-auto sm:w-[400px] max-h-[82%] sm:max-h-[calc(100%-36px)] flex flex-col overflow-hidden"
+    >
+      <!-- Mobile drag handle -->
+      <div class="sm:hidden flex justify-center pt-2 pb-1 shrink-0">
+        <div class="w-10 h-1 rounded-full bg-[var(--border)]"></div>
+      </div>
+
+      <!-- Dialog Header -->
+      <div class="px-4 pt-2 sm:pt-3.5 pb-3 border-b border-[var(--card-border)] shrink-0">
+        <div class="flex items-start justify-between gap-3">
+          <div class="flex items-start gap-3 min-w-0">
+            <div id="dialogAvatar" class="w-10 h-10 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center font-semibold text-sm shrink-0"></div>
+            <div class="min-w-0">
+              <h2 id="dialogTrainerName" class="text-base font-semibold text-[var(--foreground)] leading-snug truncate selectable"></h2>
+              <p id="dialogSpecialty" class="text-xs text-[var(--muted-foreground)] truncate"></p>
+            </div>
+          </div>
+          <button
+            id="closeDialogBtn"
+            type="button"
+            class="w-7 h-7 rounded-lg flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] shrink-0 transition-colors"
+            aria-label="Close trainer details"
+            title="Close (Esc)"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+              <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+            </svg>
+          </button>
+        </div>
+
+        <!-- Location & Contact Row -->
+        <div class="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--muted-foreground)]">
+          <span class="flex items-center gap-1 min-w-0">
+            <svg class="shrink-0" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>
+            </svg>
+            <span id="dialogAddress" class="truncate selectable"></span>
+          </span>
+          <button id="copyPhoneBtn" type="button" class="flex items-center gap-1 text-[var(--link)] hover:underline shrink-0" title="Copy phone number">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>
+            </svg>
+            <span id="dialogPhone" class="tabular-nums"></span>
+          </button>
+        </div>
+
+        <!-- Key Counts Summary Strip -->
+        <div class="mt-3 grid grid-cols-3 gap-2 pt-2.5 border-t border-[var(--card-border)]">
+          <div>
+            <div class="text-xs text-[var(--muted-foreground)]">Customers</div>
+            <div id="dialogCustomerCount" class="text-lg font-semibold tabular-nums text-[var(--foreground)] leading-tight mt-0.5">0</div>
+          </div>
+          <div>
+            <div class="text-xs text-[var(--muted-foreground)]">Weekly Slots</div>
+            <div id="dialogWeeklySlots" class="text-lg font-semibold tabular-nums text-[var(--foreground)] leading-tight mt-0.5">0</div>
+          </div>
+          <div>
+            <div class="text-xs text-[var(--muted-foreground)]">Ending ≤10d</div>
+            <div id="dialogExpiringCount" class="text-lg font-semibold tabular-nums leading-tight mt-0.5">0</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Slot Controls (Sort + Day Filter) -->
+      <div class="px-4 py-2 border-b border-[var(--card-border)] flex items-center justify-between gap-2 bg-surface-subtle shrink-0">
+        <div class="flex items-center gap-1 overflow-x-auto thin-scroll" id="dialogDayFilter">
+          <button data-day="ALL" class="day-filter-btn px-2 py-0.5 rounded-md text-xs font-medium bg-[var(--primary)] text-[var(--primary-foreground)]">All</button>
+          <button data-day="Mon" class="day-filter-btn px-1.5 py-0.5 rounded-md text-xs text-[var(--muted-foreground)] hover:bg-[var(--secondary)]">M</button>
+          <button data-day="Tue" class="day-filter-btn px-1.5 py-0.5 rounded-md text-xs text-[var(--muted-foreground)] hover:bg-[var(--secondary)]">T</button>
+          <button data-day="Wed" class="day-filter-btn px-1.5 py-0.5 rounded-md text-xs text-[var(--muted-foreground)] hover:bg-[var(--secondary)]">W</button>
+          <button data-day="Thu" class="day-filter-btn px-1.5 py-0.5 rounded-md text-xs text-[var(--muted-foreground)] hover:bg-[var(--secondary)]">T</button>
+          <button data-day="Fri" class="day-filter-btn px-1.5 py-0.5 rounded-md text-xs text-[var(--muted-foreground)] hover:bg-[var(--secondary)]">F</button>
+          <button data-day="Sat" class="day-filter-btn px-1.5 py-0.5 rounded-md text-xs text-[var(--muted-foreground)] hover:bg-[var(--secondary)]">S</button>
+          <button data-day="Sun" class="day-filter-btn px-1.5 py-0.5 rounded-md text-xs text-[var(--muted-foreground)] hover:bg-[var(--secondary)]">S</button>
+        </div>
+        <select id="slotSortSelect" aria-label="Sort customer slots" class="h-6 px-1.5 rounded-md bg-[var(--background)] border border-[var(--card-border)] text-xs text-[var(--foreground)] shrink-0 focus:outline-none">
+          <option value="time">By time</option>
+          <option value="expiry">Ending soon</option>
+        </select>
+      </div>
+
+      <!-- Customer Slots List -->
+      <div id="dialogCustomerList" class="flex-1 overflow-y-auto thin-scroll divide-y divide-[var(--card-border)]"></div>
+      <!-- Dialog Footer -->
+      <div class="px-4 py-2 border-t border-[var(--card-border)] flex items-center justify-between gap-2 bg-surface-subtle shrink-0">
+        <span id="dialogTodayNote" class="text-xs text-[var(--muted-foreground)]"></span>
+        <button id="addCustomerToTrainerBtn" type="button" class="text-xs font-medium text-[var(--primary)] hover:underline">
+          + Add customer slot
+        </button>
+      </div>
+    </section>
+
+    <!-- Add Trainer Modal -->
+    <div id="addTrainerModal" class="hidden absolute inset-0 z-[80] bg-black/45 flex items-center justify-center p-3">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl shadow-2xl w-full max-w-[440px] max-h-[92%] overflow-y-auto thin-scroll">
+        <div class="px-4 py-3 border-b border-[var(--card-border)] flex items-center justify-between">
+          <h3 class="text-sm font-semibold text-[var(--foreground)]">Add Trainer Location</h3>
+          <button id="closeAddModalBtn" type="button" class="w-7 h-7 rounded-lg flex items-center justify-center text-[var(--muted-foreground)] hover:bg-[var(--secondary)]" aria-label="Close modal">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+              <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+            </svg>
+          </button>
+        </div>
+        <form id="addTrainerForm" class="p-4 space-y-3 text-xs">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label class="block space-y-1">
+              <span class="text-[var(--muted-foreground)] font-medium">Trainer name *</span>
+              <input name="name" required placeholder="e.g. Suresh Verma" class="w-full h-9 px-2.5 rounded-lg bg-[var(--background)] border border-[var(--card-border)] text-sm text-[var(--foreground)] selectable search-focus" />
+            </label>
+            <label class="block space-y-1">
+              <span class="text-[var(--muted-foreground)] font-medium">Specialty *</span>
+              <input name="specialty" required placeholder="e.g. Strength & Mobility" class="w-full h-9 px-2.5 rounded-lg bg-[var(--background)] border border-[var(--card-border)] text-sm text-[var(--foreground)] selectable search-focus" />
+            </label>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label class="block space-y-1">
+              <span class="text-[var(--muted-foreground)] font-medium">Bengaluru locality *</span>
+              <select name="locality" id="localitySelect" required class="w-full h-9 px-2 rounded-lg bg-[var(--background)] border border-[var(--card-border)] text-sm text-[var(--foreground)] search-focus"></select>
+            </label>
+            <label class="block space-y-1">
+              <span class="text-[var(--muted-foreground)] font-medium">Phone</span>
+              <input name="phone" placeholder="+91 98450 00000" class="w-full h-9 px-2.5 rounded-lg bg-[var(--background)] border border-[var(--card-border)] text-sm text-[var(--foreground)] selectable search-focus" />
+            </label>
+          </div>
+          <label class="block space-y-1">
+            <span class="text-[var(--muted-foreground)] font-medium">Street / Studio landmark</span>
+            <input name="address" placeholder="e.g. 12th Main, Indiranagar" class="w-full h-9 px-2.5 rounded-lg bg-[var(--background)] border border-[var(--card-border)] text-sm text-[var(--foreground)] selectable search-focus" />
+          </label>
+          <div class="pt-2 border-t border-[var(--card-border)] space-y-2.5">
+            <div class="font-medium text-[var(--foreground)]">First customer slot</div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label class="block space-y-1">
+                <span class="text-[var(--muted-foreground)]">Customer name *</span>
+                <input name="custName" required placeholder="e.g. Aditi Rao" class="w-full h-9 px-2.5 rounded-lg bg-[var(--background)] border border-[var(--card-border)] text-sm text-[var(--foreground)] selectable search-focus" />
+              </label>
+              <label class="block space-y-1">
+                <span class="text-[var(--muted-foreground)]">Program</span>
+                <input name="custGoal" placeholder="e.g. Fat Loss" class="w-full h-9 px-2.5 rounded-lg bg-[var(--background)] border border-[var(--card-border)] text-sm text-[var(--foreground)] selectable search-focus" />
+              </label>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              <label class="block space-y-1">
+                <span class="text-[var(--muted-foreground)]">Start time *</span>
+                <input name="startTime" type="time" value="07:00" required class="w-full h-9 px-2 rounded-lg bg-[var(--background)] border border-[var(--card-border)] text-sm text-[var(--foreground)] focus:outline-none" />
+              </label>
+              <label class="block space-y-1">
+                <span class="text-[var(--muted-foreground)]">End time *</span>
+                <input name="endTime" type="time" value="08:00" required class="w-full h-9 px-2 rounded-lg bg-[var(--background)] border border-[var(--card-border)] text-sm text-[var(--foreground)] focus:outline-none" />
+              </label>
+              <label class="block space-y-1 col-span-2 sm:col-span-1">
+                <span class="text-[var(--muted-foreground)]">Package ends *</span>
+                <input name="endDate" type="date" required class="w-full h-9 px-2 rounded-lg bg-[var(--background)] border border-[var(--card-border)] text-sm text-[var(--foreground)] focus:outline-none" />
+              </label>
+            </div>
+            <div>
+              <span class="text-[var(--muted-foreground)] block mb-1.5">Days *</span>
+              <div class="flex flex-wrap gap-1.5" id="addTrainerDays"></div>
+            </div>
+          </div>
+          <div class="pt-2 flex items-center justify-end gap-2">
+            <button type="button" id="cancelAddModalBtn" class="h-9 px-3 rounded-lg border border-[var(--card-border)] text-[var(--foreground)] hover:bg-[var(--secondary)] font-medium">Cancel</button>
+            <button type="submit" class="h-9 px-4 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-medium hover:opacity-90">Save pin</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Add Customer Slot Modal -->
+    <div id="addCustomerModal" class="hidden absolute inset-0 z-[85] bg-black/45 flex items-center justify-center p-3">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl shadow-2xl w-full max-w-[400px]">
+        <div class="px-4 py-3 border-b border-[var(--card-border)] flex items-center justify-between">
+          <h3 id="addCustModalTitle" class="text-sm font-semibold text-[var(--foreground)]">Add Customer Slot</h3>
+          <button id="closeCustModalBtn" type="button" class="w-7 h-7 rounded-lg flex items-center justify-center text-[var(--muted-foreground)] hover:bg-[var(--secondary)]" aria-label="Close modal">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+              <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+            </svg>
+          </button>
+        </div>
+        <form id="addCustomerForm" class="p-4 space-y-3 text-xs">
+          <label class="block space-y-1">
+            <span class="text-[var(--muted-foreground)] font-medium">Customer name *</span>
+            <input name="custName" required placeholder="e.g. Deepak Joshi" class="w-full h-9 px-2.5 rounded-lg bg-[var(--background)] border border-[var(--card-border)] text-sm text-[var(--foreground)] selectable search-focus" />
+          </label>
+          <label class="block space-y-1">
+            <span class="text-[var(--muted-foreground)] font-medium">Program / Goal</span>
+            <input name="custGoal" placeholder="e.g. Strength & Conditioning" class="w-full h-9 px-2.5 rounded-lg bg-[var(--background)] border border-[var(--card-border)] text-sm text-[var(--foreground)] selectable search-focus" />
+          </label>
+          <div class="grid grid-cols-2 gap-3">
+            <label class="block space-y-1">
+              <span class="text-[var(--muted-foreground)] font-medium">Start time *</span>
+              <input name="startTime" type="time" value="18:00" required class="w-full h-9 px-2 rounded-lg bg-[var(--background)] border border-[var(--card-border)] text-sm text-[var(--foreground)] focus:outline-none" />
+            </label>
+            <label class="block space-y-1">
+              <span class="text-[var(--muted-foreground)] font-medium">End time *</span>
+              <input name="endTime" type="time" value="19:00" required class="w-full h-9 px-2 rounded-lg bg-[var(--background)] border border-[var(--card-border)] text-sm text-[var(--foreground)] focus:outline-none" />
+            </label>
+          </div>
+          <label class="block space-y-1">
+            <span class="text-[var(--muted-foreground)] font-medium">Package end date *</span>
+            <input name="endDate" type="date" required class="w-full h-9 px-2 rounded-lg bg-[var(--background)] border border-[var(--card-border)] text-sm text-[var(--foreground)] focus:outline-none" />
+          </label>
+          <div>
+            <span class="text-[var(--muted-foreground)] font-medium block mb-1.5">Attendance days *</span>
+            <div class="flex flex-wrap gap-1.5" id="addCustomerDays"></div>
+          </div>
+          <div class="pt-2 flex items-center justify-end gap-2">
+            <button type="button" id="cancelCustModalBtn" class="h-9 px-3 rounded-lg border border-[var(--card-border)] text-[var(--foreground)] hover:bg-[var(--secondary)] font-medium">Cancel</button>
+            <button type="submit" class="h-9 px-4 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-medium hover:opacity-90">Add slot</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Toast Feedback -->
+    <div id="toast" class="hidden absolute bottom-14 sm:bottom-12 left-1/2 -translate-x-1/2 z-[90] floating-panel rounded-xl px-3.5 py-2 text-xs font-medium text-[var(--foreground)] pointer-events-none"></div>
+  </div>
+
+  <script>
+    (() => {
+      // ---------- Accurate WGS84 Projection for Greater Bengaluru ----------
+      const MIN_LAT = 12.825;
+      const MAX_LAT = 13.115;
+      const MIN_LNG = 77.485;
+      const MAX_LNG = 77.775;
+      const COS_LAT = Math.cos(12.97 * Math.PI / 180); // ~0.9745
+      const WORLD_W = 1000;
+      const WORLD_H = WORLD_W * ((MAX_LAT - MIN_LAT) / ((MAX_LNG - MIN_LNG) * COS_LAT)); // ~1026.2
+      const KM_PER_DEG_LNG = 111.32 * COS_LAT; // ~108.48 km
+      const WORLD_KM_W = (MAX_LNG - MIN_LNG) * KM_PER_DEG_LNG; // ~31.46 km
+      const UNITS_PER_KM = WORLD_W / WORLD_KM_W; // ~31.79 world units per km
+
+      const project = (lat, lng) => ({
+        x: ((lng - MIN_LNG) / (MAX_LNG - MIN_LNG)) * WORLD_W,
+        y: ((MAX_LAT - lat) / (MAX_LAT - MIN_LAT)) * WORLD_H
+      });
+
+      const toPathD = (pts, close = false) => {
+        if (!pts.length) return "";
+        const d = pts.map(([lat, lng], i) => {
+          const { x, y } = project(lat, lng);
+          return `${i === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`;
+        }).join(" ");
+        return close ? `${d} Z` : d;
+      };
+
+      // ---------- Dates anchored relative to current local day ----------
+      const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+      const DAY_SHORT = { Mon: "M", Tue: "T", Wed: "W", Thu: "T", Fri: "F", Sat: "S", Sun: "S" };
+      const jsDayToName = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+      const TODAY = new Date();
+      TODAY.setHours(0, 0, 0, 0);
+      const TODAY_NAME = jsDayToName[TODAY.getDay()];
+
+      function dateOffsetISO(days) {
+        const d = new Date(TODAY);
+        d.setDate(d.getDate() + days);
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, "0");
+        const day = String(d.getDate()).padStart(2, "0");
+        return `${y}-${m}-${day}`;
+      }
+
+      function daysUntil(isoStr) {
+        const [y, m, d] = isoStr.split("-").map(Number);
+        const target = new Date(y, m - 1, d);
+        return Math.round((target - TODAY) / (1000 * 60 * 60 * 24));
+      }
+
+      function formatDateIN(isoStr) {
+        const [y, m, d] = isoStr.split("-").map(Number);
+        const dt = new Date(y, m - 1, d);
+        return dt.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+      }
+
+      function formatTime12(hhmm) {
+        const [hStr, mStr] = hhmm.split(":");
+        let h = parseInt(hStr, 10);
+        const suffix = h >= 12 ? "PM" : "AM";
+        h = h % 12 || 12;
+        return `${h}:${mStr} ${suffix}`;
+      }
+
+      function formatDaysLabel(daysArr) {
+        if (daysArr.length === 7) return "Daily";
+        const key = daysArr.join(",");
+        if (key === "Mon,Tue,Wed,Thu,Fri") return "Mon–Fri";
+        if (key === "Mon,Tue,Wed,Thu,Fri,Sat") return "Mon–Sat";
+        if (key === "Sat,Sun") return "Weekends";
+        return daysArr.join(", ");
+      }
+
+      function getInitials(name) {
+        return name.trim().split(/\s+/).slice(0, 2).map(s => s[0].toUpperCase()).join("");
+      }
+
+      // ---------- Bengaluru Geographic Data (Real Lat/Lng) ----------
+      const GEO = {
+        urbanZone: [
+          [13.098, 77.520], [13.105, 77.580], [13.095, 77.640], [13.065, 77.690],
+          [13.025, 77.745], [12.975, 77.762], [12.925, 77.748], [12.885, 77.700],
+          [12.838, 77.675], [12.836, 77.630], [12.868, 77.585], [12.890, 77.530],
+          [12.935, 77.498], [12.995, 77.496], [13.048, 77.502]
+        ],
+        parks: [
+          { name: "Cubbon Park", lat: 12.976, lng: 77.593, pts: [
+            [12.9808, 77.5872], [12.9818, 77.5960], [12.9760, 77.6002],
+            [12.9698, 77.5975], [12.9718, 77.5892], [12.9765, 77.5865]
+          ]},
+          { name: "Lalbagh", lat: 12.9507, lng: 77.5848, pts: [
+            [12.9558, 77.5812], [12.9548, 77.5902], [12.9482, 77.5912],
+            [12.9450, 77.5860], [12.9472, 77.5798], [12.9522, 77.5795]
+          ]},
+          { name: "GKVK Campus", lat: 13.079, lng: 77.577, pts: [
+            [13.089, 77.568], [13.087, 77.585], [13.070, 77.584], [13.071, 77.567]
+          ]},
+          { name: "Turahalli", lat: 12.888, lng: 77.526, pts: [
+            [12.895, 77.515], [12.896, 77.535], [12.880, 77.534], [12.880, 77.514]
+          ]}
+        ],
+        lakes: [
+          { name: "Bellandur Lake", lat: 12.936, lng: 77.669, pts: [
+            [12.9428, 77.6565], [12.9415, 77.6742], [12.9362, 77.6805],
+            [12.9295, 77.6752], [12.9310, 77.6615], [12.9375, 77.6545]
+          ]},
+          { name: "Varthur Lake", lat: 12.946, lng: 77.737, pts: [
+            [12.9525, 77.7285], [12.9520, 77.7435], [12.9418, 77.7455],
+            [12.9395, 77.7315], [12.9465, 77.7265]
+          ]},
+          { name: "Ulsoor Lake", lat: 12.982, lng: 77.620, pts: [
+            [12.9862, 77.6155], [12.9865, 77.6245], [12.9788, 77.6258],
+            [12.9765, 77.6175], [12.9808, 77.6140]
+          ]},
+          { name: "Hebbal Lake", lat: 13.0465, lng: 77.5865, pts: [
+            [13.0508, 77.5800], [13.0505, 77.5920], [13.0428, 77.5915],
+            [13.0425, 77.5812]
+          ]},
+          { name: "Agara Lake", lat: 12.9212, lng: 77.6410, pts: [
+            [12.9248, 77.6372], [12.9245, 77.6458], [12.9178, 77.6452],
+            [12.9180, 77.6370]
+          ]},
+          { name: "Madiwala Lake", lat: 12.9055, lng: 77.6185, pts: [
+            [12.9102, 77.6130], [12.9100, 77.6245], [12.9012, 77.6238],
+            [12.9015, 77.6125]
+          ]},
+          { name: "Sankey Tank", lat: 13.0085, lng: 77.5738, pts: [
+            [13.0125, 77.5715], [13.0122, 77.5762], [13.0048, 77.5760],
+            [13.0052, 77.5718]
+          ]},
+          { name: "Nagavara Lake", lat: 13.0445, lng: 77.6245, pts: [
+            [13.0490, 77.6195], [13.0492, 77.6295], [13.0405, 77.6298],
+            [13.0408, 77.6198]
+          ]},
+          { name: "Yelahanka Lake", lat: 13.1035, lng: 77.5890, pts: [
+            [13.1095, 77.5815], [13.1088, 77.5965], [13.0985, 77.5955],
+            [13.0992, 77.5820]
+          ]},
+          { name: "Kaikondrahalli", lat: 12.9125, lng: 77.6805, pts: [
+            [12.9162, 77.6768], [12.9160, 77.6845], [12.9090, 77.6840],
+            [12.9094, 77.6765]
+          ]},
+          { name: "Hesaraghatta / Minor", lat: 12.989, lng: 77.703, pts: [
+            [12.9935, 77.6995], [12.9930, 77.7075], [12.9860, 77.7070],
+            [12.9862, 77.6992]
+          ]}
+        ],
+        highways: [
+          // Outer Ring Road (complete real loop)
+          { pts: [
+            [13.036, 77.597], [13.042, 77.618], [13.040, 77.641], [13.028, 77.660],
+            [13.006, 77.672], [12.984, 77.689], [12.961, 77.701], [12.936, 77.692],
+            [12.922, 77.672], [12.915, 77.647], [12.917, 77.624], [12.916, 77.598],
+            [12.913, 77.575], [12.919, 77.554], [12.938, 77.532], [12.964, 77.523],
+            [12.991, 77.528], [13.016, 77.543], [13.029, 77.569], [13.036, 77.597]
+          ], close: false, w: 6 },
+          // Bellary Road NH44 (North-South spine)
+          { pts: [[12.976, 77.592], [13.002, 77.586], [13.036, 77.597], [13.070, 77.594], [13.112, 77.603]], w: 5.5 },
+          // Hosur Road / Electronic City Expressway
+          { pts: [[12.964, 77.602], [12.944, 77.612], [12.917, 77.624], [12.890, 77.638], [12.860, 77.656], [12.828, 77.678]], w: 5.5 },
+          // Old Madras Road (NH75)
+          { pts: [[12.984, 77.619], [12.992, 77.644], [12.999, 77.669], [13.005, 77.702], [13.012, 77.752]], w: 5 },
+          // Mysore Road
+          { pts: [[12.966, 77.574], [12.952, 77.547], [12.936, 77.523], [12.922, 77.490]], w: 5 },
+          // Tumkur Road (NH48)
+          { pts: [[13.004, 77.559], [13.022, 77.544], [13.040, 77.515], [13.058, 77.488]], w: 5 }
+        ],
+        arterials: [
+          // MG Road → Indiranagar 100ft → Old Airport Road → Marathahalli → Whitefield
+          [[12.975, 77.596], [12.975, 77.608], [12.972, 77.623], [12.960, 77.644], [12.957, 77.669], [12.957, 77.701], [12.964, 77.728], [12.978, 77.750]],
+          // Indiranagar 100 Ft Road → Inner Ring Road → Koramangala → Silk Board
+          [[12.985, 77.640], [12.972, 77.641], [12.955, 77.638], [12.939, 77.629], [12.927, 77.623], [12.917, 77.624]],
+          // Sarjapur Road
+          [[12.935, 77.625], [12.925, 77.652], [12.917, 77.678], [12.905, 77.710], [12.888, 77.752]],
+          // Bannerghatta Road
+          [[12.950, 77.595], [12.931, 77.599], [12.905, 77.601], [12.875, 77.599], [12.835, 77.590]],
+          // Kanakapura Road
+          [[12.938, 77.578], [12.911, 77.574], [12.880, 77.558], [12.842, 77.535]],
+          // Whitefield Main / Varthur / ITPL Loop
+          [[13.000, 77.710], [12.986, 77.734], [12.968, 77.748], [12.946, 77.749], [12.925, 77.728]],
+          // Chord Road (Yeshwanthpur → Malleshwaram → Rajajinagar → Vijayanagar)
+          [[13.025, 77.552], [13.004, 77.559], [12.986, 77.552], [12.968, 77.541], [12.948, 77.538]],
+          // Dr Rajkumar / Malleshwaram 8th Main → Sadashivanagar
+          [[13.018, 77.579], [13.006, 77.570], [12.992, 77.569], [12.977, 77.572]],
+          // Residency / Richmond / Lalbagh
+          [[12.972, 77.597], [12.963, 77.598], [12.949, 77.596], [12.935, 77.589], [12.920, 77.584]],
+          // Thanisandra / Hennur Road
+          [[13.038, 77.624], [13.063, 77.630], [13.095, 77.635]],
+          [[13.027, 77.636], [13.048, 77.656], [13.072, 77.675]],
+          // NICE Road South Arc
+          [[12.890, 77.500], [12.871, 77.529], [12.864, 77.568], [12.864, 77.612], [12.868, 77.655]],
+          // Bellandur / Kundalahalli link
+          [[12.957, 77.701], [12.972, 77.716], [12.989, 77.719]],
+          // BTM / Jayanagar / JP Nagar crossroad
+          [[12.912, 77.604], [12.922, 77.584], [12.925, 77.562]],
+          [[12.901, 77.578], [12.901, 77.601], [12.905, 77.628], [12.908, 77.656]]
+        ],
+        minorRoads: [
+          [[12.982, 77.631], [12.980, 77.652]],
+          [[12.974, 77.631], [12.974, 77.652]],
+          [[12.942, 77.614], [12.931, 77.634]],
+          [[12.913, 77.634], [12.913, 77.656]],
+          [[12.906, 77.636], [12.906, 77.656]],
+          [[12.936, 77.575], [12.936, 77.595]],
+          [[12.928, 77.576], [12.928, 77.594]],
+          [[13.008, 77.560], [13.008, 77.579]],
+          [[12.999, 77.561], [12.999, 77.577]],
+          [[12.983, 77.724], [12.983, 77.752]],
+          [[12.994, 77.720], [12.994, 77.742]],
+          [[12.849, 77.650], [12.849, 77.674]],
+          [[12.893, 77.568], [12.893, 77.592]]
+        ],
+        metro: {
+          purple: [
+            [12.918, 77.495], [12.942, 77.528], [12.961, 77.542], [12.976, 77.572],
+            [12.976, 77.592], [12.975, 77.608], [12.979, 77.628], [12.979, 77.640],
+            [12.991, 77.655], [12.998, 77.678], [12.998, 77.702], [12.990, 77.728],
+            [12.982, 77.749]
+          ],
+          green: [
+            [13.047, 77.508], [13.025, 77.552], [13.005, 77.566], [12.988, 77.569],
+            [12.976, 77.572], [12.957, 77.574], [12.942, 77.580], [12.927, 77.581],
+            [12.911, 77.578], [12.888, 77.563], [12.860, 77.545]
+          ],
+          yellow: [
+            [12.921, 77.581], [12.916, 77.603], [12.917, 77.624], [12.896, 77.638],
+            [12.870, 77.652], [12.845, 77.664]
+          ]
+        },
+        localities: [
+          { name: "Indiranagar", lat: 12.972, lng: 77.640, minZoom: 0.7 },
+          { name: "Koramangala", lat: 12.930, lng: 77.624, minZoom: 0.7 },
+          { name: "HSR Layout", lat: 12.905, lng: 77.642, minZoom: 0.7 },
+          { name: "Whitefield", lat: 12.972, lng: 77.741, minZoom: 0.7 },
+          { name: "Jayanagar", lat: 12.925, lng: 77.583, minZoom: 0.7 },
+          { name: "Malleshwaram", lat: 13.003, lng: 77.568, minZoom: 0.7 },
+          { name: "Hebbal", lat: 13.038, lng: 77.596, minZoom: 0.7 },
+          { name: "Bellandur", lat: 12.923, lng: 77.676, minZoom: 0.85 },
+          { name: "Marathahalli", lat: 12.952, lng: 77.702, minZoom: 0.8 },
+          { name: "JP Nagar", lat: 12.894, lng: 77.581, minZoom: 0.8 },
+          { name: "Electronic City", lat: 12.840, lng: 77.662, minZoom: 0.7 },
+          { name: "Rajajinagar", lat: 12.990, lng: 77.550, minZoom: 0.85 },
+          { name: "MG Road / CBD", lat: 12.974, lng: 77.606, minZoom: 0.8 },
+          { name: "Yelahanka", lat: 13.095, lng: 77.596, minZoom: 0.8 },
+          { name: "BTM Layout", lat: 12.912, lng: 77.609, minZoom: 1.1 },
+          { name: "Banashankari", lat: 12.922, lng: 77.553, minZoom: 1.0 },
+          { name: "Vijayanagar", lat: 12.968, lng: 77.535, minZoom: 1.0 },
+          { name: "Yeshwanthpur", lat: 13.025, lng: 77.551, minZoom: 1.0 },
+          { name: "KR Puram", lat: 13.002, lng: 77.694, minZoom: 0.95 },
+          { name: "Sarjapur Rd", lat: 12.910, lng: 77.694, minZoom: 1.05 },
+          { name: "Sadashivanagar", lat: 13.009, lng: 77.580, minZoom: 1.35 },
+          { name: "Domlur", lat: 12.961, lng: 77.638, minZoom: 1.4 },
+          { name: "Basavanagudi", lat: 12.942, lng: 77.574, minZoom: 1.25 },
+          { name: "Bannerghatta Rd", lat: 12.878, lng: 77.599, minZoom: 1.05 }
+        ]
+      };
+
+      const LOCALITY_OPTIONS = [
+        { name: "Indiranagar", lat: 12.9784, lng: 77.6408 },
+        { name: "Koramangala", lat: 12.9352, lng: 77.6245 },
+        { name: "HSR Layout", lat: 12.9116, lng: 77.6446 },
+        { name: "Whitefield", lat: 12.9810, lng: 77.7410 },
+        { name: "Jayanagar", lat: 12.9279, lng: 77.5838 },
+        { name: "Malleshwaram", lat: 13.0068, lng: 77.5698 },
+        { name: "Bellandur", lat: 12.9260, lng: 77.6762 },
+        { name: "Hebbal", lat: 13.0410, lng: 77.6040 },
+        { name: "JP Nagar", lat: 12.8980, lng: 77.5790 },
+        { name: "Electronic City", lat: 12.8452, lng: 77.6602 },
+        { name: "Marathahalli", lat: 12.9569, lng: 77.7011 },
+        { name: "Rajajinagar", lat: 12.9915, lng: 77.5525 },
+        { name: "BTM Layout", lat: 12.9166, lng: 77.6101 },
+        { name: "Banashankari", lat: 12.9255, lng: 77.5468 },
+        { name: "Yeshwanthpur", lat: 13.0285, lng: 77.5409 },
+        { name: "KR Puram", lat: 13.0012, lng: 77.6952 },
+        { name: "Yelahanka", lat: 13.1007, lng: 77.5963 },
+        { name: "Sarjapur Road", lat: 12.9082, lng: 77.6852 },
+        { name: "MG Road / CBD", lat: 12.9756, lng: 77.6066 },
+        { name: "Basavanagudi", lat: 12.9406, lng: 77.5738 }
+      ];
+
+      // ---------- Realistic Seed Trainers & Customer Slot Schedules ----------
+      const DEFAULT_TRAINERS = [
+        {
+          id: "t1",
+          name: "Rohan Kulkarni",
+          specialty: "Strength & Hypertrophy",
+          area: "Indiranagar",
+          address: "100 Feet Road, HAL 2nd Stage",
+          phone: "+91 98450 21409",
+          lat: 12.9784,
+          lng: 77.6408,
+          customers: [
+            { name: "Aditi Deshpande", goal: "Strength Training", days: ["Mon","Wed","Fri"], start: "06:30", end: "07:30", endDate: dateOffsetISO(5), done: 32, total: 36 },
+            { name: "Varun Menon", goal: "Hypertrophy", days: ["Tue","Thu","Sat"], start: "06:30", end: "07:30", endDate: dateOffsetISO(29), done: 18, total: 36 },
+            { name: "Neha Bhatia", goal: "Fat Loss & Toning", days: ["Mon","Wed","Fri"], start: "08:00", end: "09:00", endDate: dateOffsetISO(44), done: 12, total: 36 },
+            { name: "Prashanth Pai", goal: "Posture & Core", days: ["Mon","Tue","Thu","Fri"], start: "18:30", end: "19:30", endDate: dateOffsetISO(19), done: 20, total: 32 },
+            { name: "Ritu Kapoor", goal: "Strength Foundations", days: ["Tue","Thu","Sat"], start: "19:45", end: "20:45", endDate: dateOffsetISO(58), done: 6, total: 24 }
+          ]
+        },
+        {
+          id: "t2",
+          name: "Ananya Nair",
+          specialty: "Functional & HIIT",
+          area: "Koramangala",
+          address: "4th Block, Near BDA Complex",
+          phone: "+91 98801 44512",
+          lat: 12.9352,
+          lng: 77.6245,
+          customers: [
+            { name: "Kiran Shenoy", goal: "HIIT Conditioning", days: ["Mon","Wed","Fri"], start: "06:00", end: "07:00", endDate: dateOffsetISO(3), done: 34, total: 36 },
+            { name: "Shruti Iyer", goal: "Weight Management", days: ["Tue","Thu","Sat"], start: "06:30", end: "07:30", endDate: dateOffsetISO(24), done: 16, total: 24 },
+            { name: "Mayank Gupta", goal: "Marathon Prep", days: ["Mon","Wed","Fri"], start: "07:30", end: "08:30", endDate: dateOffsetISO(39), done: 14, total: 36 },
+            { name: "Tanvi Shah", goal: "Functional Mobility", days: ["Tue","Thu"], start: "09:30", end: "10:30", endDate: dateOffsetISO(16), done: 10, total: 16 },
+            { name: "Devansh Verma", goal: "Agility & Core", days: ["Mon","Wed","Fri"], start: "18:00", end: "19:00", endDate: dateOffsetISO(51), done: 8, total: 36 },
+            { name: "Ishita Bose", goal: "Fat Loss Circuit", days: ["Tue","Thu","Sat"], start: "19:00", end: "20:00", endDate: dateOffsetISO(12), done: 19, total: 24 }
+          ]
+        },
+        {
+          id: "t3",
+          name: "Vikram Reddy",
+          specialty: "Calisthenics & Core",
+          area: "HSR Layout",
+          address: "Sector 2, 27th Main Road",
+          phone: "+91 97402 88921",
+          lat: 12.9116,
+          lng: 77.6446,
+          customers: [
+            { name: "Akshay Kamath", goal: "Calisthenics Level 1", days: ["Mon","Wed","Fri"], start: "06:15", end: "07:15", endDate: dateOffsetISO(27), done: 14, total: 24 },
+            { name: "Swati Mishra", goal: "Core & Balance", days: ["Tue","Thu","Sat"], start: "07:00", end: "08:00", endDate: dateOffsetISO(48), done: 9, total: 36 },
+            { name: "Nitin Agarwal", goal: "Pull-up Progression", days: ["Mon","Wed","Fri"], start: "17:30", end: "18:30", endDate: dateOffsetISO(15), done: 18, total: 24 },
+            { name: "Pooja Hegde", goal: "Bodyweight Strength", days: ["Tue","Thu","Sun"], start: "18:30", end: "19:30", endDate: dateOffsetISO(62), done: 5, total: 36 }
+          ]
+        },
+        {
+          id: "t4",
+          name: "Priya Menon",
+          specialty: "Yoga & Mobility",
+          area: "Whitefield",
+          address: "ITPL Main Rd, Brookefield",
+          phone: "+91 99004 32876",
+          lat: 12.9810,
+          lng: 77.7410,
+          customers: [
+            { name: "Meenakshi Rao", goal: "Hatha Yoga & Breath", days: ["Mon","Tue","Wed","Thu","Fri"], start: "06:00", end: "07:00", endDate: dateOffsetISO(6), done: 36, total: 40 },
+            { name: "Rahul Tiwari", goal: "Back Pain Relief", days: ["Mon","Wed","Fri"], start: "07:30", end: "08:30", endDate: dateOffsetISO(33), done: 10, total: 24 },
+            { name: "Deepika Jain", goal: "Vinyasa Flow", days: ["Tue","Thu","Sat"], start: "07:30", end: "08:30", endDate: dateOffsetISO(46), done: 12, total: 36 },
+            { name: "Sanjay Nambiar", goal: "Desk Mobility", days: ["Mon","Wed","Fri"], start: "18:30", end: "19:30", endDate: dateOffsetISO(21), done: 15, total: 24 },
+            { name: "Kavitha Murthy", goal: "Restorative Yoga", days: ["Sat","Sun"], start: "09:00", end: "10:15", endDate: dateOffsetISO(41), done: 6, total: 16 }
+          ]
+        },
+        {
+          id: "t5",
+          name: "Karthik Shetty",
+          specialty: "Weight Loss & Boxing",
+          area: "Jayanagar",
+          address: "4th Block, 11th Main Road",
+          phone: "+91 98441 65320",
+          lat: 12.9279,
+          lng: 77.5838,
+          customers: [
+            { name: "Harsha Gowda", goal: "Boxing Cardio", days: ["Mon","Wed","Fri"], start: "06:30", end: "07:30", endDate: dateOffsetISO(18), done: 17, total: 24 },
+            { name: "Lavanya Suresh", goal: "Inch Loss Program", days: ["Tue","Thu","Sat"], start: "07:00", end: "08:00", endDate: dateOffsetISO(36), done: 11, total: 30 },
+            { name: "Raghavendra K", goal: "Metabolic Conditioning", days: ["Mon","Wed","Fri"], start: "19:00", end: "20:00", endDate: dateOffsetISO(54), done: 7, total: 36 },
+            { name: "Aishwarya S", goal: "Kickboxing Basics", days: ["Tue","Thu","Sat"], start: "18:00", end: "19:00", endDate: dateOffsetISO(26), done: 13, total: 24 }
+          ]
+        },
+        {
+          id: "t6",
+          name: "Meera Subramanian",
+          specialty: "Pilates & Rehab",
+          area: "Malleshwaram",
+          address: "8th Cross, Sampige Road",
+          phone: "+91 99805 11294",
+          lat: 13.0068,
+          lng: 77.5698,
+          customers: [
+            { name: "Sandhya Krishnan", goal: "Mat Pilates", days: ["Mon","Wed","Fri"], start: "07:00", end: "08:00", endDate: dateOffsetISO(9), done: 20, total: 24 },
+            { name: "Girish Prabhu", goal: "Knee Rehab", days: ["Tue","Thu"], start: "08:30", end: "09:30", endDate: dateOffsetISO(28), done: 8, total: 16 },
+            { name: "Nandini Rao", goal: "Core Stability", days: ["Mon","Wed","Fri"], start: "10:00", end: "11:00", endDate: dateOffsetISO(45), done: 12, total: 36 },
+            { name: "Vinay Bhat", goal: "Shoulder Mobility", days: ["Tue","Thu","Sat"], start: "17:30", end: "18:30", endDate: dateOffsetISO(14), done: 18, total: 24 },
+            { name: "Rekha Mohan", goal: "Spinal Alignment", days: ["Mon","Wed","Fri"], start: "18:00", end: "19:00", endDate: dateOffsetISO(37), done: 14, total: 30 }
+          ]
+        },
+        {
+          id: "t7",
+          name: "Arjun Rao",
+          specialty: "Athletic Conditioning",
+          area: "Bellandur",
+          address: "Near Ecospace, ORR Service Rd",
+          phone: "+91 97319 50488",
+          lat: 12.9260,
+          lng: 77.6762,
+          customers: [
+            { name: "Saurabh Jain", goal: "Endurance & Speed", days: ["Mon","Wed","Fri"], start: "05:45", end: "06:45", endDate: dateOffsetISO(4), done: 34, total: 36 },
+            { name: "Pallavi Deshmukh", goal: "Strength & Agility", days: ["Tue","Thu","Sat"], start: "06:30", end: "07:30", endDate: dateOffsetISO(10), done: 20, total: 24 },
+            { name: "Abhishek Sinha", goal: "Lean Muscle Gain", days: ["Mon","Tue","Thu","Fri"], start: "07:30", end: "08:30", endDate: dateOffsetISO(35), done: 16, total: 40 },
+            { name: "Rhea Fernandes", goal: "Badminton Footwork", days: ["Mon","Wed","Fri"], start: "18:15", end: "19:15", endDate: dateOffsetISO(22), done: 14, total: 24 },
+            { name: "Gaurav Malhotra", goal: "Metabolic Strength", days: ["Tue","Thu","Sat"], start: "19:00", end: "20:00", endDate: dateOffsetISO(49), done: 8, total: 36 },
+            { name: "Shilpa N", goal: "Stamina Builder", days: ["Sat","Sun"], start: "08:30", end: "09:30", endDate: dateOffsetISO(30), done: 6, total: 16 }
+          ]
+        },
+        {
+          id: "t8",
+          name: "Sneha Deshmukh",
+          specialty: "Pre & Postnatal Fitness",
+          area: "Hebbal",
+          address: "Kempapura, Near Manyata Gate 2",
+          phone: "+91 96114 78302",
+          lat: 13.0410,
+          lng: 77.6040,
+          customers: [
+            { name: "Anusha Venkatesh", goal: "Prenatal Mobility", days: ["Mon","Wed","Fri"], start: "08:00", end: "09:00", endDate: dateOffsetISO(31), done: 10, total: 24 },
+            { name: "Bhavna Kulkarni", goal: "Postnatal Core Rehab", days: ["Tue","Thu","Sat"], start: "09:30", end: "10:30", endDate: dateOffsetISO(17), done: 16, total: 24 },
+            { name: "Chaitra Shetty", goal: "Pelvic Floor & Strength", days: ["Mon","Wed","Fri"], start: "17:00", end: "18:00", endDate: dateOffsetISO(42), done: 9, total: 24 }
+          ]
+        },
+        {
+          id: "t9",
+          name: "Siddharth Gowda",
+          specialty: "Powerlifting & Strength",
+          area: "JP Nagar",
+          address: "6th Phase, 15th Cross",
+          phone: "+91 98457 90641",
+          lat: 12.8980,
+          lng: 77.5790,
+          customers: [
+            { name: "Tejaswini R", goal: "Barbell Foundations", days: ["Mon","Wed","Fri"], start: "06:30", end: "07:45", endDate: dateOffsetISO(25), done: 15, total: 24 },
+            { name: "Darshan Kumar", goal: "Powerlifting Peaking", days: ["Mon","Tue","Thu","Sat"], start: "17:30", end: "18:45", endDate: dateOffsetISO(40), done: 20, total: 48 },
+            { name: "Manjunath H", goal: "Strength & Fat Loss", days: ["Tue","Thu","Sat"], start: "07:00", end: "08:00", endDate: dateOffsetISO(13), done: 19, total: 24 },
+            { name: "Suhani Verma", goal: "Upper Body Strength", days: ["Mon","Wed","Fri"], start: "19:15", end: "20:15", endDate: dateOffsetISO(52), done: 6, total: 36 },
+            { name: "Prateek Jain", goal: "Hypertrophy Split", days: ["Tue","Thu","Sat"], start: "20:00", end: "21:00", endDate: dateOffsetISO(34), done: 12, total: 30 }
+          ]
+        },
+        {
+          id: "t10",
+          name: "Divya Krishnan",
+          specialty: "Zumba & Cardio",
+          area: "Electronic City",
+          address: "Phase 1, Neeladri Nagar",
+          phone: "+91 95380 41275",
+          lat: 12.8452,
+          lng: 77.6602,
+          customers: [
+            { name: "Rashmi Saxena", goal: "Dance Cardio Fat Loss", days: ["Mon","Wed","Fri"], start: "06:45", end: "07:45", endDate: dateOffsetISO(4), done: 22, total: 24 },
+            { name: "Komal Mehta", goal: "High-Energy Zumba", days: ["Tue","Thu","Sat"], start: "07:00", end: "08:00", endDate: dateOffsetISO(29), done: 12, total: 24 },
+            { name: "Vivek Chawla", goal: "Stamina & Conditioning", days: ["Mon","Wed","Fri"], start: "18:30", end: "19:30", endDate: dateOffsetISO(47), done: 8, total: 36 },
+            { name: "Smita Pillai", goal: "Toning & Cardio", days: ["Tue","Thu","Sun"], start: "19:00", end: "20:00", endDate: dateOffsetISO(20), done: 15, total: 24 }
+          ]
+        },
+        {
+          id: "t11",
+          name: "Nikhil Sharma",
+          specialty: "MMA & Kickboxing",
+          area: "Marathahalli",
+          address: "Spice Garden Layout, Near Bridge",
+          phone: "+91 98455 77109",
+          lat: 12.9569,
+          lng: 77.7011,
+          customers: [
+            { name: "Tarun Bajaj", goal: "Muay Thai Pads", days: ["Mon","Wed","Fri"], start: "06:30", end: "07:30", endDate: dateOffsetISO(23), done: 13, total: 24 },
+            { name: "Zoya Khan", goal: "Self-Defense & Cardio", days: ["Tue","Thu","Sat"], start: "07:30", end: "08:30", endDate: dateOffsetISO(38), done: 10, total: 24 },
+            { name: "Harish Menon", goal: "Combat Conditioning", days: ["Mon","Wed","Fri"], start: "19:30", end: "20:30", endDate: dateOffsetISO(11), done: 20, total: 24 },
+            { name: "Ankita Roy", goal: "Kickboxing Fitness", days: ["Tue","Thu","Sat"], start: "18:30", end: "19:30", endDate: dateOffsetISO(55), done: 5, total: 36 }
+          ]
+        },
+        {
+          id: "t12",
+          name: "Kavya Hegde",
+          specialty: "General & Senior Fitness",
+          area: "Rajajinagar",
+          address: "Dr Rajkumar Road, 2nd Block",
+          phone: "+91 99012 64053",
+          lat: 12.9915,
+          lng: 77.5525,
+          customers: [
+            { name: "Subramanyam V", goal: "Joint Mobility & Walk", days: ["Mon","Tue","Wed","Thu","Fri"], start: "06:30", end: "07:30", endDate: dateOffsetISO(27), done: 20, total: 40 },
+            { name: "Geetha Narayanan", goal: "Balance & Strength", days: ["Mon","Wed","Fri"], start: "09:00", end: "10:00", endDate: dateOffsetISO(32), done: 14, total: 24 },
+            { name: "Mohanlal Joshi", goal: "Low-Impact Cardio", days: ["Tue","Thu","Sat"], start: "16:30", end: "17:30", endDate: dateOffsetISO(8), done: 21, total: 24 }
+          ]
+        }
+      ];
+
+      // ---------- State ----------
+      const STORAGE_KEY = "blr_trainer_map_v1";
+      let trainers = loadTrainers();
+      let selectedTrainerId = null;
+      let searchQuery = "";
+      let activeFilter = "all"; // all | expiring | today
+      let showMetro = true;
+      let dialogDayFilter = "ALL";
+      let dialogSort = "time";
+      let directorySort = "name";
+      let dropdownActiveIdx = -1;
+
+      // Pan / zoom state (screen-space transform of WORLD_W x WORLD_H)
+      let zoom = 1;
+      let panX = 0;
+      let panY = 0;
+      const MIN_ZOOM = 0.65;
+      const MAX_ZOOM = 3.8;
+      let animFrame = null;
+
+      function loadTrainers() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed) && parsed.length) return parsed;
+          }
+        } catch (_) {}
+        return JSON.parse(JSON.stringify(DEFAULT_TRAINERS));
+      }
+
+      function saveTrainers() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(trainers));
+        } catch (_) {}
+      }
+
+      // ---------- DOM Refs ----------
+      const mapViewport = document.getElementById("mapViewport");
+      const mapWorld = document.getElementById("mapWorld");
+      const mapSvg = document.getElementById("mapSvg");
+      const labelsLayer = document.getElementById("labelsLayer");
+      const pinsLayer = document.getElementById("pinsLayer");
+
+      const searchInput = document.getElementById("searchInput");
+      const clearSearchBtn = document.getElementById("clearSearchBtn");
+      const searchDropdown = document.getElementById("searchDropdown");
+      const toggleDirectoryBtn = document.getElementById("toggleDirectoryBtn");
+      const directoryDrawer = document.getElementById("directoryDrawer");
+      const directoryList = document.getElementById("directoryList");
+      const directorySummary = document.getElementById("directorySummary");
+      const directorySortEl = document.getElementById("directorySort");
+      const toggleFiltersBtn = document.getElementById("toggleFiltersBtn");
+      const filterRow = document.getElementById("filterRow");
+
+      const trainerDialog = document.getElementById("trainerDialog");
+      const trainerDialogBackdrop = document.getElementById("trainerDialogBackdrop");
+      const closeDialogBtn = document.getElementById("closeDialogBtn");
+      const slotSortSelect = document.getElementById("slotSortSelect");
+      const toastEl = document.getElementById("toast");
+
+      const zoomInBtn = document.getElementById("zoomInBtn");
+      const zoomOutBtn = document.getElementById("zoomOutBtn");
+      const resetViewBtn = document.getElementById("resetViewBtn");
+      const toggleMetroBtn = document.getElementById("toggleMetroBtn");
+      const metroLegend = document.getElementById("metroLegend");
+      const scaleBar = document.getElementById("scaleBar");
+      const scaleLabel = document.getElementById("scaleLabel");
+
+      // ---------- Build Static Vector Map SVG ----------
+      function buildMapSVG() {
+        mapSvg.setAttribute("width", WORLD_W);
+        mapSvg.setAttribute("height", WORLD_H);
+        mapSvg.setAttribute("viewBox", `0 0 ${WORLD_W} ${WORLD_H}`);
+        mapWorld.style.width = `${WORLD_W}px`;
+        mapWorld.style.height = `${WORLD_H}px`;
+
+        const parts = [];
+        // Subtle urban boundary
+        parts.push(`<path class="map-urban-zone" d="${toPathD(GEO.urbanZone, true)}" />`);
+
+        // Parks
+        for (const p of GEO.parks) {
+          parts.push(`<path class="map-park" d="${toPathD(p.pts, true)}" />`);
+        }
+
+        // Lakes
+        for (const l of GEO.lakes) {
+          parts.push(`<path class="map-water" d="${toPathD(l.pts, true)}" />`);
+        }
+
+        // Minor streets
+        for (const road of GEO.minorRoads) {
+          parts.push(`<path class="map-road-minor" stroke-width="1.4" d="${toPathD(road)}" />`);
+        }
+
+        // Arterial casings then fills
+        for (const road of GEO.arterials) {
+          parts.push(`<path class="map-road-casing" stroke-width="4.4" d="${toPathD(road)}" />`);
+        }
+        for (const road of GEO.arterials) {
+          parts.push(`<path class="map-road-arterial" stroke-width="2.6" d="${toPathD(road)}" />`);
+        }
+
+        // Highway casings then fills
+        for (const hw of GEO.highways) {
+          parts.push(`<path class="map-road-highway-casing" stroke-width="${hw.w + 2.4}" d="${toPathD(hw.pts, !!hw.close)}" />`);
+        }
+        for (const hw of GEO.highways) {
+          parts.push(`<path class="map-road-highway" stroke-width="${hw.w}" d="${toPathD(hw.pts, !!hw.close)}" />`);
+        }
+
+        // Namma Metro overlay group
+        parts.push(`<g id="metroGroup" style="display:${showMetro ? "block" : "none"}">`);
+        parts.push(`<path class="map-metro-purple" stroke-width="2.2" stroke-dasharray="6 4" d="${toPathD(GEO.metro.purple)}" />`);
+        parts.push(`<path class="map-metro-green" stroke-width="2.2" stroke-dasharray="6 4" d="${toPathD(GEO.metro.green)}" />`);
+        parts.push(`<path class="map-metro-yellow" stroke-width="2.2" stroke-dasharray="6 4" d="${toPathD(GEO.metro.yellow)}" />`);
+        parts.push(`</g>`);
+
+        mapSvg.innerHTML = parts.join("");
+      }
+
+      // ---------- Coordinate <-> Screen Helpers ----------
+      function worldToScreen(wx, wy) {
+        return { x: wx * zoom + panX, y: wy * zoom + panY };
+      }
+
+      function clampPan() {
+        const vw = mapViewport.clientWidth;
+        const vh = mapViewport.clientHeight;
+        const scaledW = WORLD_W * zoom;
+        const scaledH = WORLD_H * zoom;
+        const padX = vw * 0.45;
+        const padY = vh * 0.45;
+        panX = Math.min(padX, Math.max(vw - scaledW - padX, panX));
+        panY = Math.min(padY, Math.max(vh - scaledH - padY, panY));
+      }
+
+      function applyTransform() {
+        clampPan();
+        mapWorld.style.transform = `translate3d(${panX.toFixed(1)}px, ${panY.toFixed(1)}px, 0) scale(${zoom.toFixed(4)})`;
+        updateOverlayPositions();
+        updateScaleBar();
+        if (selectedTrainerId) positionDialog();
+      }
+
+      function fitAllTrainers(animate = false) {
+        const vw = mapViewport.clientWidth || 800;
+        const vh = mapViewport.clientHeight || 600;
+        const list = trainers.length ? trainers : DEFAULT_TRAINERS;
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+        for (const t of list) {
+          const p = project(t.lat, t.lng);
+          minX = Math.min(minX, p.x);
+          maxX = Math.max(maxX, p.x);
+          minY = Math.min(minY, p.y);
+          maxY = Math.max(maxY, p.y);
+        }
+        const padTop = vw < 640 ? 110 : 95;
+        const padBottom = vw < 640 ? 85 : 85;
+        const padSide = vw < 640 ? 48 : 110;
+        const usableW = Math.max(120, vw - padSide * 2);
+        const usableH = Math.max(120, vh - padTop - padBottom);
+        const boxW = Math.max(180, maxX - minX);
+        const boxH = Math.max(180, maxY - minY);
+        const targetZoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.min(usableW / boxW, usableH / boxH) * 0.92));
+        const cx = (minX + maxX) / 2;
+        const cy = (minY + maxY) / 2;
+        const targetPanX = vw / 2 - cx * targetZoom;
+        const targetPanY = (padTop + usableH / 2) - cy * targetZoom;
+
+        if (animate) {
+          animateView(targetPanX, targetPanY, targetZoom);
+        } else {
+          zoom = targetZoom;
+          panX = targetPanX;
+          panY = targetPanY;
+          applyTransform();
+        }
+      }
+
+      function animateView(tPanX, tPanY, tZoom, duration = 320) {
+        if (animFrame) cancelAnimationFrame(animFrame);
+        const sPanX = panX, sPanY = panY, sZoom = zoom;
+        const t0 = performance.now();
+        function step(now) {
+          const u = Math.min(1, (now - t0) / duration);
+          const e = 1 - Math.pow(1 - u, 3);
+          zoom = sZoom + (tZoom - sZoom) * e;
+          panX = sPanX + (tPanX - sPanX) * e;
+          panY = sPanY + (tPanY - sPanY) * e;
+          applyTransform();
+          if (u < 1) {
+            animFrame = requestAnimationFrame(step);
+          } else {
+            animFrame = null;
+          }
+        }
+        animFrame = requestAnimationFrame(step);
+      }
+
+      function zoomAt(factor, clientX, clientY) {
+        const rect = mapViewport.getBoundingClientRect();
+        const cx = (clientX ?? rect.left + rect.width / 2) - rect.left;
+        const cy = (clientY ?? rect.top + rect.height / 2) - rect.top;
+        const nextZoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom * factor));
+        const wx = (cx - panX) / zoom;
+        const wy = (cy - panY) / zoom;
+        zoom = nextZoom;
+        panX = cx - wx * zoom;
+        panY = cy - wy * zoom;
+        applyTransform();
+      }
+
+      function updateScaleBar() {
+        const pxPerKm = UNITS_PER_KM * zoom;
+        const candidates = [0.5, 1, 2, 5, 10];
+        let bestKm = 2;
+        for (const km of candidates) {
+          const w = km * pxPerKm;
+          if (w >= 42 && w <= 110) {
+            bestKm = km;
+            break;
+          }
+        }
+        const barPx = Math.round(bestKm * pxPerKm);
+        scaleBar.style.width = `${Math.max(36, Math.min(120, barPx))}px`;
+        scaleLabel.textContent = bestKm < 1 ? `${bestKm * 1000} m` : `${bestKm} km`;
+      }
+
+      // ---------- Derived Trainer Metrics & Filtering ----------
+      function getExpiringCount(trainer, withinDays = 10) {
+        return trainer.customers.filter(c => daysUntil(c.endDate) <= withinDays).length;
+      }
+
+      function getSoonestExpiry(trainer) {
+        if (!trainer.customers.length) return Infinity;
+        return Math.min(...trainer.customers.map(c => daysUntil(c.endDate)));
+      }
+
+      function isActiveToday(trainer) {
+        return trainer.customers.some(c => c.days.includes(TODAY_NAME));
+      }
+
+      function getWeeklySlots(trainer) {
+        return trainer.customers.reduce((acc, c) => acc + c.days.length, 0);
+      }
+
+      function matchesQueryAndFilter(trainer) {
+        if (activeFilter === "expiring" && getExpiringCount(trainer) === 0) return false;
+        if (activeFilter === "today" && !isActiveToday(trainer)) return false;
+        const q = searchQuery.trim().toLowerCase();
+        if (!q) return true;
+        return (
+          trainer.name.toLowerCase().includes(q) ||
+          trainer.area.toLowerCase().includes(q) ||
+          trainer.address.toLowerCase().includes(q) ||
+          trainer.specialty.toLowerCase().includes(q) ||
+          trainer.customers.some(c =>
+            c.name.toLowerCase().includes(q) || c.goal.toLowerCase().includes(q)
+          )
+        );
+      }
+
+      function updateGlobalStats() {
+        const totalTrainers = trainers.length;
+        const totalCustomers = trainers.reduce((s, t) => s + t.customers.length, 0);
+        const totalEnding = trainers.reduce((s, t) => s + getExpiringCount(t), 0);
+        const expiringTrainers = trainers.filter(t => getExpiringCount(t) > 0).length;
+        const todayTrainers = trainers.filter(t => isActiveToday(t)).length;
+
+        document.getElementById("statTrainers").textContent = totalTrainers;
+        document.getElementById("statCustomers").textContent = totalCustomers;
+        document.getElementById("statEnding").textContent = totalEnding;
+
+        document.getElementById("countAll").textContent = totalTrainers;
+        document.getElementById("countExpiring").textContent = expiringTrainers;
+        document.getElementById("countToday").textContent = todayTrainers;
+      }
+
+      // ---------- Screen-space Labels & Pins Rendering ----------
+      const labelNodes = [];
+      function createLabelsDOM() {
+        labelsLayer.innerHTML = "";
+        labelNodes.length = 0;
+
+        for (const loc of GEO.localities) {
+          const el = document.createElement("div");
+          el.className = "locality-label absolute -translate-x-1/2 -translate-y-1/2 text-xs font-medium whitespace-nowrap";
+          el.textContent = loc.name;
+          labelsLayer.appendChild(el);
+          labelNodes.push({ el, ...project(loc.lat, loc.lng), minZoom: loc.minZoom });
+        }
+
+        for (const p of GEO.parks) {
+          const el = document.createElement("div");
+          el.className = "park-label absolute -translate-x-1/2 -translate-y-1/2 text-xs font-medium whitespace-nowrap";
+          el.textContent = p.name;
+          labelsLayer.appendChild(el);
+          labelNodes.push({ el, ...project(p.lat, p.lng), minZoom: 0.95 });
+        }
+
+        for (const l of GEO.lakes) {
+          if (["Bellandur Lake", "Ulsoor Lake", "Hebbal Lake", "Agara Lake", "Madiwala Lake", "Sankey Tank", "Varthur Lake", "Yelahanka Lake"].includes(l.name)) {
+            const el = document.createElement("div");
+            el.className = "feature-label absolute -translate-x-1/2 -translate-y-1/2 text-xs font-medium whitespace-nowrap";
+            el.textContent = l.name;
+            labelsLayer.appendChild(el);
+            labelNodes.push({ el, ...project(l.lat, l.lng), minZoom: 1.08 });
+          }
+        }
+      }
+
+      const pinMap = new Map();
+      function renderPins() {
+        pinsLayer.innerHTML = "";
+        pinMap.clear();
+        const filteredIds = new Set(trainers.filter(matchesQueryAndFilter).map(t => t.id));
+        const hasActiveFilter = searchQuery.trim() !== "" || activeFilter !== "all";
+
+        for (const t of trainers) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.dataset.id = t.id;
+          const isMatched = filteredIds.has(t.id);
+          const isSelected = t.id === selectedTrainerId;
+          const expCount = getExpiringCount(t);
+
+          btn.className = "trainer-pin pointer-events-auto group flex flex-col items-center";
+          if (isSelected) btn.classList.add("is-selected");
+          if (hasActiveFilter && !isMatched && !isSelected) btn.classList.add("is-dimmed");
+
+          btn.setAttribute("aria-label", `${t.name}, ${t.area}, ${t.customers.length} customers${expCount ? `, ${expCount} ending soon` : ""}`);
+
+          btn.innerHTML = `
+            <span class="hidden sm:block mb-1 px-2 py-0.5 rounded-md bg-[var(--card)] border border-[var(--border)] text-xs font-medium text-[var(--foreground)] whitespace-nowrap shadow-md opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity pointer-events-none">
+              ${escapeHtml(t.name)} · ${escapeHtml(t.area)}
+            </span>
+            <span class="pin-bubble relative flex items-center gap-1.5 h-8 pl-2 pr-2.5 rounded-full border-2 border-[var(--card)] ${isSelected ? "bg-[var(--primary)] text-[var(--primary-foreground)]" : "bg-[var(--foreground)] text-[var(--background)]"}">
+              <span class="text-xs font-semibold tracking-tight">${getInitials(t.name)}</span>
+              <span class="h-4 min-w-[18px] px-1 rounded-full text-xs font-bold tabular-nums flex items-center justify-center ${isSelected ? "bg-[var(--primary-foreground)] text-[var(--primary)]" : "bg-[var(--primary)] text-[var(--primary-foreground)]"}">${t.customers.length}</span>
+              ${expCount > 0 ? `<span class="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-[var(--warning)] border-2 border-[var(--card)]" title="${expCount} package(s) ending soon"></span>` : ""}
+            </span>
+            <span class="w-0 h-0 border-l-[6px] border-l-transparent border-r-[6px] border-r-transparent border-t-[7px] ${isSelected ? "border-t-[var(--primary)]" : "border-t-[var(--foreground)]"} -mt-[1px]"></span>
+          `;
+
+          btn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            selectTrainer(t.id, true);
+          });
+
+          pinsLayer.appendChild(btn);
+          pinMap.set(t.id, { el: btn, ...project(t.lat, t.lng) });
+        }
+
+        updateOverlayPositions();
+      }
+
+      function updateOverlayPositions() {
+        const vw = mapViewport.clientWidth;
+        const vh = mapViewport.clientHeight;
+        for (const node of labelNodes) {
+          const s = worldToScreen(node.x, node.y);
+          const visible = zoom >= node.minZoom && s.x > -80 && s.x < vw + 80 && s.y > -30 && s.y < vh + 30;
+          node.el.style.display = visible ? "block" : "none";
+          if (visible) {
+            node.el.style.left = `${s.x.toFixed(1)}px`;
+            node.el.style.top = `${s.y.toFixed(1)}px`;
+          }
+        }
+        for (const [, p] of pinMap.entries()) {
+          const s = worldToScreen(p.x, p.y);
+          p.el.style.left = `${s.x.toFixed(1)}px`;
+          p.el.style.top = `${s.y.toFixed(1)}px`;
+        }
+      }
+
+      // ---------- Select Trainer & Position Dialogue Box ----------
+      function selectTrainer(id, centerMap = true) {
+        const t = trainers.find(x => x.id === id);
+        if (!t) return;
+        selectedTrainerId = id;
+        dialogDayFilter = "ALL";
+        searchDropdown.classList.add("hidden");
+        renderPins();
+        renderDialogContent(t);
+
+        const isMobile = window.innerWidth < 640;
+        trainerDialog.classList.remove("hidden", "popover-enter", "sheet-enter");
+        void trainerDialog.offsetWidth; // restart animation
+        trainerDialog.classList.add(isMobile ? "sheet-enter" : "popover-enter");
+        trainerDialogBackdrop.classList.toggle("hidden", !isMobile);
+
+        if (centerMap) {
+          const vw = mapViewport.clientWidth;
+          const vh = mapViewport.clientHeight;
+          const targetZoom = Math.max(zoom, isMobile ? 1.35 : 1.25);
+          const pt = project(t.lat, t.lng);
+          // Offset pin slightly left on desktop so the popover sits comfortably beside it
+          const offsetX = isMobile ? 0 : (vw > 900 ? -160 : 0);
+          const offsetY = isMobile ? -vh * 0.22 : 0;
+          animateView(
+            vw / 2 + offsetX - pt.x * targetZoom,
+            vh / 2 + offsetY - pt.y * targetZoom,
+            targetZoom,
+            300
+          );
+        }
+        positionDialog();
+        renderDirectory();
+      }
+
+      function closeDialog() {
+        selectedTrainerId = null;
+        trainerDialog.classList.add("hidden");
+        trainerDialogBackdrop.classList.add("hidden");
+        renderPins();
+        renderDirectory();
+      }
+
+      function positionDialog() {
+        if (!selectedTrainerId) return;
+        if (window.innerWidth < 640) {
+          trainerDialog.style.left = "";
+          trainerDialog.style.top = "";
+          return;
+        }
+        const t = trainers.find(x => x.id === selectedTrainerId);
+        if (!t) return;
+        const wp = project(t.lat, t.lng);
+        const p = worldToScreen(wp.x, wp.y);
+        const vw = mapViewport.clientWidth;
+        const vh = mapViewport.clientHeight;
+        const dialogW = 400;
+        const dialogH = Math.min(trainerDialog.offsetHeight || 460, vh - 36);
+        const gap = 22;
+
+        // Place right of pin if space allows, else left of pin, else clamp inside viewport
+        let left = p.x + gap;
+        if (left + dialogW > vw - 16) {
+          left = p.x - dialogW - gap;
+        }
+        if (left < 16) {
+          left = Math.max(16, Math.min(vw - dialogW - 16, p.x - dialogW / 2));
+        }
+
+        let top = p.y - dialogH * 0.35;
+        top = Math.max(62, Math.min(vh - dialogH - 16, top));
+
+        trainerDialog.style.left = `${Math.round(left)}px`;
+        trainerDialog.style.top = `${Math.round(top)}px`;
+      }
+
+      function renderDialogContent(t) {
+        document.getElementById("dialogAvatar").textContent = getInitials(t.name);
+        document.getElementById("dialogTrainerName").textContent = t.name;
+        document.getElementById("dialogSpecialty").textContent = `${t.specialty} · ${t.area}`;
+        document.getElementById("dialogAddress").textContent = t.address;
+        document.getElementById("dialogPhone").textContent = t.phone;
+
+        const expCount = getExpiringCount(t);
+        document.getElementById("dialogCustomerCount").textContent = t.customers.length;
+        document.getElementById("dialogWeeklySlots").textContent = getWeeklySlots(t);
+        const expEl = document.getElementById("dialogExpiringCount");
+        expEl.textContent = expCount;
+        expEl.className = `text-lg font-semibold tabular-nums leading-tight mt-0.5 ${expCount > 0 ? "text-[var(--warning)]" : "text-[var(--foreground)]"}`;
+
+        document.getElementById("dialogTodayNote").textContent =
+          `Today: ${TODAY_NAME}, ${TODAY.toLocaleDateString("en-IN", { day: "2-digit", month: "short" })}`;
+
+        // Update active day filter button style
+        document.querySelectorAll(".day-filter-btn").forEach(b => {
+          const isActive = b.dataset.day === dialogDayFilter;
+          b.className = `day-filter-btn ${b.dataset.day === "ALL" ? "px-2" : "px-1.5"} py-0.5 rounded-md text-xs font-medium transition-colors ${
+            isActive
+              ? "bg-[var(--primary)] text-[var(--primary-foreground)]"
+              : "text-[var(--muted-foreground)] hover:bg-[var(--secondary)]"
+          }`;
+        });
+
+        let list = t.customers.slice();
+        if (dialogDayFilter !== "ALL") {
+          list = list.filter(c => c.days.includes(dialogDayFilter));
+        }
+        if (dialogSort === "time") {
+          list.sort((a, b) => a.start.localeCompare(b.start));
+        } else {
+          list.sort((a, b) => daysUntil(a.endDate) - daysUntil(b.endDate));
+        }
+
+        const container = document.getElementById("dialogCustomerList");
+        if (!list.length) {
+          container.innerHTML = `<div class="px-4 py-8 text-center text-xs text-[var(--muted-foreground)]">No sessions scheduled for ${dialogDayFilter}.</div>`;
+          return;
+        }
+
+        container.innerHTML = list.map(c => {
+          const dLeft = daysUntil(c.endDate);
+          const pct = c.total ? Math.min(100, Math.round((c.done / c.total) * 100)) : 0;
+          const isToday = c.days.includes(TODAY_NAME);
+          let expiryBadge;
+          if (dLeft < 0) {
+            expiryBadge = `<span class="px-2 py-0.5 rounded-full text-xs font-medium tint-error whitespace-nowrap">Ended</span>`;
+          } else if (dLeft <= 10) {
+            expiryBadge = `<span class="px-2 py-0.5 rounded-full text-xs font-medium tint-warning whitespace-nowrap">${dLeft === 0 ? "Ends today" : `${dLeft}d left`}</span>`;
+          } else {
+            expiryBadge = `<span class="px-2 py-0.5 rounded-full text-xs font-medium tint-success whitespace-nowrap">${dLeft}d left</span>`;
+          }
+
+          const dayChips = DAYS.map(d => {
+            const on = c.days.includes(d);
+            const todayHighlight = d === TODAY_NAME && on;
+            return `<span title="${d}" class="day-chip rounded flex items-center justify-center font-medium ${
+              todayHighlight
+                ? "bg-[var(--primary)] text-[var(--primary-foreground)]"
+                : on
+                  ? "bg-[var(--secondary)] text-[var(--foreground)]"
+                  : "text-[var(--muted-foreground)] opacity-40"
+            }">${DAY_SHORT[d]}</span>`;
+          }).join("");
+
+          return `
+            <div class="px-4 py-3 hover:bg-[var(--background)] transition-colors">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2">
+                    <span class="text-sm font-semibold text-[var(--foreground)] truncate selectable">${escapeHtml(c.name)}</span>
+                    ${isToday ? `<span class="px-1.5 py-0.5 rounded text-xs font-medium tint-primary-static shrink-0">Today</span>` : ""}
+                  </div>
+                  <div class="text-xs text-[var(--muted-foreground)] mt-0.5 truncate">${escapeHtml(c.goal)}</div>
+                </div>
+                ${expiryBadge}
+              </div>
+
+              <!-- Slot Time & Days -->
+              <div class="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span class="inline-flex items-center gap-1.5 font-medium text-[var(--foreground)] tabular-nums">
+                  <svg class="text-[var(--muted-foreground)]" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+                  </svg>
+                  ${formatTime12(c.start)} – ${formatTime12(c.end)}
+                </span>
+                <span class="text-[var(--muted-foreground)]">${formatDaysLabel(c.days)}</span>
+              </div>
+
+              <!-- Day Chips -->
+              <div class="mt-1.5 flex items-center gap-1">${dayChips}</div>
+
+              <!-- Package End Date & Session Progress -->
+              <div class="mt-2.5 flex items-center justify-between gap-3 text-xs">
+                <span class="text-[var(--muted-foreground)]">
+                  Package ends <span class="text-[var(--foreground)] font-medium tabular-nums">${formatDateIN(c.endDate)}</span>
+                </span>
+                ${c.total ? `<span class="text-[var(--muted-foreground)] tabular-nums">${c.done}/${c.total} sessions</span>` : ""}
+              </div>
+              ${c.total ? `
+                <div class="mt-1 h-1.5 w-full rounded-full bg-[var(--secondary)] overflow-hidden">
+                  <div class="h-full rounded-full ${dLeft <= 10 ? "bg-[var(--warning)]" : "bg-[var(--primary)]"}" style="width:${pct}%"></div>
+                </div>
+              ` : ""}
+            </div>
+          `;
+        }).join("");
+      }
+
+      // ---------- Search Autocomplete ----------
+      function renderSearchDropdown() {
+        const q = searchQuery.trim().toLowerCase();
+        if (!q) {
+          searchDropdown.classList.add("hidden");
+          dropdownActiveIdx = -1;
+          return;
+        }
+
+        const matches = trainers.filter(matchesQueryAndFilter);
+        if (!matches.length) {
+          searchDropdown.innerHTML = `<div class="px-3.5 py-4 text-xs text-[var(--muted-foreground)] text-center">No trainers match “${escapeHtml(searchQuery)}”</div>`;
+          searchDropdown.classList.remove("hidden");
+          return;
+        }
+
+        searchDropdown.innerHTML = matches.map((t, idx) => {
+          const matchedCust = t.customers.find(c => c.name.toLowerCase().includes(q));
+          const expCount = getExpiringCount(t);
+          return `
+            <button
+              type="button"
+              role="option"
+              data-id="${t.id}"
+              class="search-result-item w-full px-3.5 py-2.5 text-left flex items-center justify-between gap-3 hover:bg-[var(--secondary)] transition-colors border-b border-[var(--card-border)] last:border-b-0 ${idx === dropdownActiveIdx ? "bg-[var(--secondary)]" : ""}"
+            >
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span class="w-8 h-8 rounded-lg tint-primary-static font-semibold text-xs flex items-center justify-center shrink-0">${getInitials(t.name)}</span>
+                <div class="min-w-0">
+                  <div class="text-sm font-medium text-[var(--foreground)] truncate">${escapeHtml(t.name)}</div>
+                  <div class="text-xs text-[var(--muted-foreground)] truncate">
+                    ${escapeHtml(t.area)} · ${escapeHtml(t.specialty)}${matchedCust ? ` · handles <span class="text-[var(--foreground)]">${escapeHtml(matchedCust.name)}</span>` : ""}
+                  </div>
+                </div>
+              </div>
+              <div class="flex flex-col items-end shrink-0">
+                <span class="text-xs font-semibold tabular-nums text-[var(--foreground)]">${t.customers.length} clients</span>
+                ${expCount > 0 ? `<span class="text-xs text-[var(--warning)] tabular-nums">${expCount} ending</span>` : `<span class="text-xs text-[var(--muted-foreground)]">On track</span>`}
+              </div>
+            </button>
+          `;
+        }).join("");
+
+        searchDropdown.querySelectorAll(".search-result-item").forEach(btn => {
+          btn.addEventListener("click", () => {
+            selectTrainer(btn.dataset.id, true);
+          });
+        });
+
+        searchDropdown.classList.remove("hidden");
+      }
+
+      // ---------- Directory Drawer ----------
+      function renderDirectory() {
+        const list = trainers.filter(matchesQueryAndFilter);
+        if (directorySort === "customers") {
+          list.sort((a, b) => b.customers.length - a.customers.length);
+        } else if (directorySort === "expiring") {
+          list.sort((a, b) => getSoonestExpiry(a) - getSoonestExpiry(b));
+        } else {
+          list.sort((a, b) => a.name.localeCompare(b.name));
+        }
+
+        const totalCust = list.reduce((s, t) => s + t.customers.length, 0);
+        directorySummary.textContent = `${list.length} trainer${list.length === 1 ? "" : "s"} · ${totalCust} customers`;
+
+        if (!list.length) {
+          directoryList.innerHTML = `<div class="px-4 py-6 text-center text-xs text-[var(--muted-foreground)]">No trainers match current filter.</div>`;
+          return;
+        }
+
+        directoryList.innerHTML = list.map(t => {
+          const expCount = getExpiringCount(t);
+          const isSel = t.id === selectedTrainerId;
+          return `
+            <button
+              type="button"
+              data-id="${t.id}"
+              class="dir-item w-full px-3.5 py-2.5 text-left flex items-center justify-between gap-2.5 transition-colors ${isSel ? "tint-primary-static" : "hover:bg-[var(--secondary)]"}"
+            >
+              <div class="min-w-0">
+                <div class="text-sm font-medium text-[var(--foreground)] truncate">${escapeHtml(t.name)}</div>
+                <div class="text-xs text-[var(--muted-foreground)] truncate">${escapeHtml(t.area)} · ${escapeHtml(t.specialty)}</div>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                ${expCount > 0 ? `<span class="w-2 h-2 rounded-full bg-[var(--warning)]" title="${expCount} ending soon"></span>` : ""}
+                <span class="px-2 py-0.5 rounded-full text-xs font-semibold tabular-nums bg-[var(--secondary)] text-[var(--foreground)]">${t.customers.length}</span>
+              </div>
+            </button>
+          `;
+        }).join("");
+
+        directoryList.querySelectorAll(".dir-item").forEach(btn => {
+          btn.addEventListener("click", () => {
+            if (window.innerWidth < 640) {
+              directoryDrawer.classList.add("hidden");
+              toggleDirectoryBtn.setAttribute("aria-expanded", "false");
+            }
+            selectTrainer(btn.dataset.id, true);
+          });
+        });
+      }
+
+      // ---------- Toast ----------
+      let toastTimer = null;
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.remove("hidden");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.add("hidden"), 2200);
+      }
+
+      function escapeHtml(str) {
+        return String(str).replace(/[&<>"']/g, s => ({
+          "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+        }[s]));
+      }
+
+      // ---------- Day Picker Builder for Modals ----------
+      function buildDayCheckboxes(containerId, defaultDays) {
+        const box = document.getElementById(containerId);
+        box.innerHTML = DAYS.map(d => {
+          const checked = defaultDays.includes(d);
+          return `
+            <label class="cursor-pointer select-none">
+              <input type="checkbox" name="days" value="${d}" ${checked ? "checked" : ""} class="sr-only peer" />
+              <span class="inline-flex items-center justify-center px-2.5 h-7 rounded-lg text-xs font-medium border border-[var(--card-border)] bg-[var(--background)] text-[var(--muted-foreground)] peer-checked:bg-[var(--primary)] peer-checked:text-[var(--primary-foreground)] peer-checked:border-[var(--primary)] transition-colors">${d}</span>
+            </label>
+          `;
+        }).join("");
+      }
+
+      // ---------- Events: Pan, Drag, Pinch/Wheel Zoom ----------
+      let isDragging = false;
+      let dragMoved = false;
+      let dragStartX = 0, dragStartY = 0;
+      let panStartX = 0, panStartY = 0;
+      const activePointers = new Map();
+      let lastPinchDist = null;
+
+      mapViewport.addEventListener("pointerdown", (e) => {
+        if (e.target.closest(".trainer-pin")) return;
+        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (activePointers.size === 1) {
+          isDragging = true;
+          dragMoved = false;
+          dragStartX = e.clientX;
+          dragStartY = e.clientY;
+          panStartX = panX;
+          panStartY = panY;
+          mapViewport.classList.add("map-grabbing");
+          if (animFrame) { cancelAnimationFrame(animFrame); animFrame = null; }
+        } else if (activePointers.size === 2) {
+          isDragging = false;
+          const pts = Array.from(activePointers.values());
+          lastPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        }
+      });
+
+      window.addEventListener("pointermove", (e) => {
+        if (activePointers.has(e.pointerId)) {
+          activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        }
+        if (activePointers.size === 2) {
+          const pts = Array.from(activePointers.values());
+          const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+          if (lastPinchDist && dist > 10) {
+            const cx = (pts[0].x + pts[1].x) / 2;
+            const cy = (pts[0].y + pts[1].y) / 2;
+            zoomAt(dist / lastPinchDist, cx, cy);
+          }
+          lastPinchDist = dist;
+          return;
+        }
+        if (!isDragging) return;
+        const dx = e.clientX - dragStartX;
+        const dy = e.clientY - dragStartY;
+        if (Math.hypot(dx, dy) > 4) dragMoved = true;
+        panX = panStartX + dx;
+        panY = panStartY + dy;
+        applyTransform();
+      });
+
+      window.addEventListener("pointerup", (e) => {
+        activePointers.delete(e.pointerId);
+        if (activePointers.size < 2) lastPinchDist = null;
+        if (isDragging) {
+          isDragging = false;
+          mapViewport.classList.remove("map-grabbing");
+        }
+      });
+
+      mapViewport.addEventListener("click", (e) => {
+        if (!dragMoved && !e.target.closest(".trainer-pin")) {
+          searchDropdown.classList.add("hidden");
+        }
+      });
+
+      mapViewport.addEventListener("wheel", (e) => {
+        e.preventDefault();
+        const factor = e.deltaY < 0 ? 1.16 : 0.86;
+        zoomAt(factor, e.clientX, e.clientY);
+      }, { passive: false });
+
+      // ---------- UI Event Listeners ----------
+      searchInput.addEventListener("input", (e) => {
+        searchQuery = e.target.value;
+        dropdownActiveIdx = -1;
+        clearSearchBtn.classList.toggle("hidden", !searchQuery);
+        renderSearchDropdown();
+        renderPins();
+        renderDirectory();
+      });
+
+      searchInput.addEventListener("focus", () => {
+        if (searchQuery.trim()) renderSearchDropdown();
+      });
+
+      searchInput.addEventListener("keydown", (e) => {
+        const items = searchDropdown.querySelectorAll(".search-result-item");
+        if (e.key === "ArrowDown" && items.length) {
+          e.preventDefault();
+          dropdownActiveIdx = (dropdownActiveIdx + 1) % items.length;
+          renderSearchDropdown();
+        } else if (e.key === "ArrowUp" && items.length) {
+          e.preventDefault();
+          dropdownActiveIdx = (dropdownActiveIdx - 1 + items.length) % items.length;
+          renderSearchDropdown();
+        } else if (e.key === "Enter" && items.length) {
+          e.preventDefault();
+          const target = items[Math.max(0, dropdownActiveIdx)];
+          if (target) selectTrainer(target.dataset.id, true);
+        } else if (e.key === "Escape") {
+          searchDropdown.classList.add("hidden");
+          searchInput.blur();
+        }
+      });
+
+      clearSearchBtn.addEventListener("click", () => {
+        searchQuery = "";
+        searchInput.value = "";
+        clearSearchBtn.classList.add("hidden");
+        searchDropdown.classList.add("hidden");
+        renderPins();
+        renderDirectory();
+        searchInput.focus();
+      });
+
+      toggleDirectoryBtn.addEventListener("click", () => {
+        const open = directoryDrawer.classList.toggle("hidden") === false;
+        toggleDirectoryBtn.setAttribute("aria-expanded", String(open));
+        if (open) {
+          searchDropdown.classList.add("hidden");
+          renderDirectory();
+        }
+      });
+
+      directorySortEl.addEventListener("change", (e) => {
+        directorySort = e.target.value;
+        renderDirectory();
+      });
+
+      toggleFiltersBtn.addEventListener("click", () => {
+        filterRow.classList.toggle("hidden");
+        filterRow.classList.toggle("flex");
+      });
+
+      document.querySelectorAll(".filter-chip").forEach(chip => {
+        chip.addEventListener("click", () => {
+          activeFilter = chip.dataset.filter;
+          document.querySelectorAll(".filter-chip").forEach(c => {
+            const on = c.dataset.filter === activeFilter;
+            c.className = `filter-chip px-2.5 py-1 rounded-lg text-xs font-medium whitespace-nowrap transition-colors flex items-center gap-1.5 ${
+              on
+                ? "bg-[var(--primary)] text-[var(--primary-foreground)]"
+                : "bg-[var(--background)] text-[var(--foreground)] border border-[var(--card-border)] hover:bg-[var(--secondary)]"
+            }`;
+          });
+          renderPins();
+          renderDirectory();
+          if (searchQuery.trim()) renderSearchDropdown();
+        });
+      });
+
+      closeDialogBtn.addEventListener("click", closeDialog);
+      trainerDialogBackdrop.addEventListener("click", closeDialog);
+
+      document.getElementById("copyPhoneBtn").addEventListener("click", async () => {
+        const t = trainers.find(x => x.id === selectedTrainerId);
+        if (!t) return;
+        try {
+          await navigator.clipboard.writeText(t.phone);
+          showToast(`Copied ${t.phone}`);
+        } catch (_) {
+          showToast(t.phone);
+        }
+      });
+
+      document.querySelectorAll(".day-filter-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          dialogDayFilter = btn.dataset.day;
+          const t = trainers.find(x => x.id === selectedTrainerId);
+          if (t) renderDialogContent(t);
+        });
+      });
+
+      slotSortSelect.addEventListener("change", (e) => {
+        dialogSort = e.target.value;
+        const t = trainers.find(x => x.id === selectedTrainerId);
+        if (t) renderDialogContent(t);
+      });
+
+      zoomInBtn.addEventListener("click", () => zoomAt(1.3));
+      zoomOutBtn.addEventListener("click", () => zoomAt(1 / 1.3));
+      resetViewBtn.addEventListener("click", () => fitAllTrainers(true));
+
+      toggleMetroBtn.addEventListener("click", () => {
+        showMetro = !showMetro;
+        const grp = document.getElementById("metroGroup");
+        if (grp) grp.style.display = showMetro ? "block" : "none";
+        metroLegend.style.opacity = showMetro ? "1" : "0.4";
+        toggleMetroBtn.setAttribute("aria-pressed", String(showMetro));
+        toggleMetroBtn.className = `w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${
+          showMetro
+            ? "tint-primary"
+            : "text-[var(--muted-foreground)] hover:bg-[var(--secondary)]"
+        }`;
+      });
+
+      // Global keyboard shortcuts
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "/" && document.activeElement.tagName !== "INPUT" && document.activeElement.tagName !== "TEXTAREA") {
+          e.preventDefault();
+          searchInput.focus();
+        } else if (e.key === "Escape") {
+          if (!document.getElementById("addTrainerModal").classList.contains("hidden")) {
+            document.getElementById("addTrainerModal").classList.add("hidden");
+          } else if (!document.getElementById("addCustomerModal").classList.contains("hidden")) {
+            document.getElementById("addCustomerModal").classList.add("hidden");
+          } else if (selectedTrainerId) {
+            closeDialog();
+          }
+        }
+      });
+
+      // ---------- Add Trainer Modal ----------
+      const addTrainerModal = document.getElementById("addTrainerModal");
+      const addTrainerForm = document.getElementById("addTrainerForm");
+      const localitySelect = document.getElementById("localitySelect");
+      localitySelect.innerHTML = LOCALITY_OPTIONS.map(l => `<option value="${l.name}">${l.name}</option>`).join("");
+      buildDayCheckboxes("addTrainerDays", ["Mon", "Wed", "Fri"]);
+
+      document.getElementById("openAddModalBtn").addEventListener("click", () => {
+        addTrainerForm.endDate.value = dateOffsetISO(30);
+        addTrainerModal.classList.remove("hidden");
+      });
+      document.getElementById("closeAddModalBtn").addEventListener("click", () => addTrainerModal.classList.add("hidden"));
+      document.getElementById("cancelAddModalBtn").addEventListener("click", () => addTrainerModal.classList.add("hidden"));
+      addTrainerModal.addEventListener("click", (e) => { if (e.target === addTrainerModal) addTrainerModal.classList.add("hidden"); });
+
+      addTrainerForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const fd = new FormData(addTrainerForm);
+        const days = fd.getAll("days");
+        if (!days.length) {
+          showToast("Select at least one day");
+          return;
+        }
+        const locName = fd.get("locality");
+        const loc = LOCALITY_OPTIONS.find(l => l.name === locName) || LOCALITY_OPTIONS[0];
+        // Slight jitter if another pin already sits at the exact same locality coordinates
+        const jitterLat = (Math.random() - 0.5) * 0.006;
+        const jitterLng = (Math.random() - 0.5) * 0.006;
+        const newTrainer = {
+          id: "t_" + Date.now(),
+          name: fd.get("name").trim(),
+          specialty: fd.get("specialty").trim(),
+          area: loc.name,
+          address: (fd.get("address") || `${loc.name}, Bengaluru`).trim(),
+          phone: (fd.get("phone") || "+91 98450 00000").trim(),
+          lat: loc.lat + jitterLat,
+          lng: loc.lng + jitterLng,
+          customers: [{
+            name: fd.get("custName").trim(),
+            goal: (fd.get("custGoal") || "Personal Training").trim(),
+            days,
+            start: fd.get("startTime"),
+            end: fd.get("endTime"),
+            endDate: fd.get("endDate"),
+            done: 0,
+            total: 24
+          }]
+        };
+        trainers.push(newTrainer);
+        saveTrainers();
+        updateGlobalStats();
+        renderPins();
+        renderDirectory();
+        addTrainerForm.reset();
+        buildDayCheckboxes("addTrainerDays", ["Mon", "Wed", "Fri"]);
+        addTrainerModal.classList.add("hidden");
+        selectTrainer(newTrainer.id, true);
+        showToast(`Added ${newTrainer.name} in ${newTrainer.area}`);
+      });
+
+      // ---------- Add Customer Slot Modal ----------
+      const addCustomerModal = document.getElementById("addCustomerModal");
+      const addCustomerForm = document.getElementById("addCustomerForm");
+      buildDayCheckboxes("addCustomerDays", ["Tue", "Thu", "Sat"]);
+
+      document.getElementById("addCustomerToTrainerBtn").addEventListener("click", () => {
+        const t = trainers.find(x => x.id === selectedTrainerId);
+        if (!t) return;
+        document.getElementById("addCustModalTitle").textContent = `Add Slot · ${t.name}`;
+        addCustomerForm.endDate.value = dateOffsetISO(30);
+        addCustomerModal.classList.remove("hidden");
+      });
+      document.getElementById("closeCustModalBtn").addEventListener("click", () => addCustomerModal.classList.add("hidden"));
+      document.getElementById("cancelCustModalBtn").addEventListener("click", () => addCustomerModal.classList.add("hidden"));
+      addCustomerModal.addEventListener("click", (e) => { if (e.target === addCustomerModal) addCustomerModal.classList.add("hidden"); });
+
+      addCustomerForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const t = trainers.find(x => x.id === selectedTrainerId);
+        if (!t) return;
+        const fd = new FormData(addCustomerForm);
+        const days = fd.getAll("days");
+        if (!days.length) {
+          showToast("Select at least one day");
+          return;
+        }
+        t.customers.push({
+          name: fd.get("custName").trim(),
+          goal: (fd.get("custGoal") || "Personal Training").trim(),
+          days,
+          start: fd.get("startTime"),
+          end: fd.get("endTime"),
+          endDate: fd.get("endDate"),
+          done: 0,
+          total: 24
+        });
+        saveTrainers();
+        updateGlobalStats();
+        renderPins();
+        renderDirectory();
+        renderDialogContent(t);
+        addCustomerForm.reset();
+        buildDayCheckboxes("addCustomerDays", ["Tue", "Thu", "Sat"]);
+        addCustomerModal.classList.add("hidden");
+        showToast(`Added customer slot for ${t.name}`);
+      });
+
+      // Handle viewport resize cleanly
+      window.addEventListener("resize", () => {
+        applyTransform();
+        if (selectedTrainerId) {
+          const isMobile = window.innerWidth < 640;
+          trainerDialogBackdrop.classList.toggle("hidden", !isMobile);
+          positionDialog();
+        }
+      });
+
+      // ---------- Light / Dark Theme (Standalone Chrome) ----------
+      const themeToggleBtn = document.getElementById("themeToggleBtn");
+      const themeIconSun = document.getElementById("themeIconSun");
+      const themeIconMoon = document.getElementById("themeIconMoon");
+      const THEME_KEY = "blr_trainer_map_theme";
+      function applyTheme(mode) {
+        const isDark = mode === "dark";
+        document.documentElement.classList.toggle("dark", isDark);
+        if (themeIconSun && themeIconMoon) {
+          themeIconSun.classList.toggle("hidden", !isDark);
+          themeIconMoon.classList.toggle("hidden", isDark);
+        }
+      }
+      let savedTheme = null;
+      try { savedTheme = localStorage.getItem(THEME_KEY); } catch (_) {}
+      const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+      applyTheme(savedTheme || (prefersDark ? "dark" : "light"));
+      if (themeToggleBtn) {
+        themeToggleBtn.addEventListener("click", () => {
+          const next = document.documentElement.classList.contains("dark") ? "light" : "dark";
+          applyTheme(next);
+          try { localStorage.setItem(THEME_KEY, next); } catch (_) {}
+        });
+      }
+
+      // ---------- Initialize ----------
+      let hasInitialFit = false;
+      buildMapSVG();
+      createLabelsDOM();
+      updateGlobalStats();
+      renderPins();
+      renderDirectory();
+
+      if (typeof ResizeObserver !== "undefined") {
+        const ro = new ResizeObserver(() => {
+          if (mapViewport.clientWidth > 0 && mapViewport.clientHeight > 0) {
+            if (!hasInitialFit) {
+              hasInitialFit = true;
+              fitAllTrainers(false);
+            } else {
+              applyTransform();
+            }
+          }
+        });
+        ro.observe(mapViewport);
+      }
+      requestAnimationFrame(() => {
+        if (!hasInitialFit && mapViewport.clientWidth > 0) {
+          hasInitialFit = true;
+          fitAllTrainers(false);
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
